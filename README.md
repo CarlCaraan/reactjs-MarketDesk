@@ -48,6 +48,10 @@ Set a target in PHP or USD in the Portfolio tab. The target stays in this browse
 
 The eye icon on Overview and Portfolio hides summary amounts, cash history, and target progress from view. It remembers the setting in this browser. Individual transactions stay visible; this is a display preference, not an access control.
 
+## Daily footer quote
+
+The quote alternates at midnight in the Philippines between a KJV verse from [Bible API](https://bible-api.com/) and an inspirational quote from [ZenQuotes](https://zenquotes.io/). FastAPI fetches plain text from the providers; the browser keeps the result for the current day. If a provider is unavailable, the footer uses the built-in rotation instead. No portfolio figures are sent to quote providers.
+
 ## US market phase
 
 The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.

@@ -4,6 +4,8 @@
   --sprite-opacity: .36;
   position: relative;
   isolation: isolate;
+  display: flex;
+  flex-direction: column;
   width: min(100%, 75rem);
   min-height: 100svh;
   margin-inline: auto;
@@ -25,7 +27,14 @@
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 750; letter-spacing: -.025em; }
 .brand svg { flex: none; background: var(--screen); color: var(--pixel); }
 .version { color: var(--muted); font: 500 .69rem/1.2 var(--label); white-space: nowrap; }
-.layout { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr); gap: .9rem; margin-block-start: .85rem; }
+.layout { display: grid; grid-template-columns: 11.25rem minmax(0, 1fr); align-content: start; flex: 1; gap: .9rem; margin-block-start: .85rem; }
+.side { display: grid; align-content: start; gap: .7rem; }
+.alerts { padding: .65rem .75rem; border: 1px solid var(--rule); border-radius: .4rem; background: var(--field-fill); }
+.alerts p { margin-block-start: .25rem; color: var(--muted); font-size: .8rem; }
+.footer { margin-block-start: 1rem; padding-block: .65rem .2rem; border-top: 1px solid var(--rule); text-align: center; color: var(--muted); }
+.footer blockquote { margin: 0; font-size: .82rem; }
+.quoteSource { margin: .15rem 0 0; font-size: .72rem; }
+.footer small { display: block; margin-block-start: .35rem; font-size: .68rem; }
 .rail { align-self: start; padding: .55rem; }
 .rail p { margin: .2rem .45rem .35rem; }
 .rail nav, .more { display: grid; gap: .18rem; }
@@ -104,9 +113,11 @@
 @media (prefers-reduced-motion: reduce) { .sprite { animation: none; } }
 
 @media (max-width: 680px) {
-  .shell { display: flex; flex-direction: column; padding: .5rem .65rem; }
-  .layout { display: block; flex: 1; margin-block: .6rem .4rem; }
+  .shell { padding: .5rem .65rem; }
+  .layout { display: flex; flex-direction: column; gap: .55rem; margin-block: .6rem .4rem; }
+  .side { order: 1; }
   .rail { display: none; }
+  .footer { margin-block: .3rem .5rem; }
   .bottom { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); position: sticky; bottom: max(.3rem, env(safe-area-inset-bottom)); z-index: 1; padding: .15rem; }
   .bottom button { padding: 0; font-size: clamp(.68rem, 3vw, .8rem); }
   .panel { padding: .45rem .55rem; }

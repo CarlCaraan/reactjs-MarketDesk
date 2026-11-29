@@ -6,6 +6,7 @@ import { MarketPhaseBadge } from '../market/MarketPhaseBadge'
 import { TradePreview } from './TradePreview'
 import { ChangePin } from './ChangePin'
 import { PortfolioTargetCard } from './PortfolioTargetCard'
+import { WorkspaceFooter } from './WorkspaceFooter'
 import type { Preview } from './TradePreview'
 import { CashHistory, Holdings, Transactions } from './PortfolioData'
 import { money } from './money'
@@ -222,14 +223,20 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
         <ThemeToggle />
       </header>
       <div className={styles.layout}>
-        <aside className={`glass ${styles.rail}`}>
-          <p className="eyebrow">Workspace</p>
-          <nav aria-label="Desktop menu">
-            {[...primary, ...secondary].map((key) => (
-              <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
-            ))}
-          </nav>
-        </aside>
+        <div className={styles.side}>
+          <aside className={`glass ${styles.rail}`}>
+            <p className="eyebrow">Workspace</p>
+            <nav aria-label="Desktop menu">
+              {[...primary, ...secondary].map((key) => (
+                <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
+              ))}
+            </nav>
+          </aside>
+          <section className={styles.alerts} aria-labelledby="alerts-heading">
+            <h2 className="eyebrow" id="alerts-heading">Alerts</h2>
+            <p>No alerts yet.</p>
+          </section>
+        </div>
         <main className={styles.content}>
           <p className="eyebrow">{name}’s investing notebook · Manual updates</p>
           <div className={styles.pageTitle}>
@@ -269,6 +276,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
           )}
         </main>
       </div>
+      <WorkspaceFooter />
       <nav className={`glass ${styles.bottom}`} aria-label="Mobile menu">
         {primary.map((key, index) => <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}>{mobileLabels[index]}</button>)}
         <button type="button" aria-current={primary.some((key) => key === view) ? undefined : 'page'} onClick={() => select('more')}>More</button>
