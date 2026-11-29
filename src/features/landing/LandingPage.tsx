@@ -1,3 +1,4 @@
+import { version } from '../../../package.json'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { AccessCard } from './AccessCard'
 import styles from './LandingPage.module.css'
@@ -7,6 +8,11 @@ const contents = ['Stock news', 'Trade history', 'AI stock research', 'Learning 
 export function LandingPage() {
   return (
     <div className={styles.site}>
+      <svg className={styles.marketPattern} viewBox="0 0 960 320" aria-hidden="true" focusable="false">
+        <path className={styles.chartGrid} d="M0 80H960M0 144H960M0 208H960M0 272H960M96 48V304M192 48V304M288 48V304M384 48V304M480 48V304M576 48V304M672 48V304M768 48V304M864 48V304" />
+        <path className={styles.chartTrend} d="M0 256l48-25 48 12 48-43 48 17 48-35 48 14 48-36 48 22 48-28 48 15 48-43 48 19 48-32 48 15 48-38 48 24 48-40 48 16 48-32 48 13" />
+        <path className={styles.chartCandles} d="M48 210v44m-6-31h12v16H42zM96 223v44m-6-31h12v15H90zM144 177v43m-6-30h12v18h-12zM192 196v41m-6-28h12v16h-12zM240 160v42m-6-29h12v18h-12zM720 66v45m-6-30h12v18h-12zM768 91v46m-6-29h12v16h-12zM816 51v47m-6-32h12v18h-12zM864 68v44m-6-30h12v17h-12zM912 36v42m-6-29h12v17h-12z" />
+      </svg>
       <header className={`glass ${styles.header}`}>
         <div className={styles.brand}>
           <svg className={styles.brandMark} width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
@@ -15,7 +21,10 @@ export function LandingPage() {
             <path d="M3 3h10v1H3Z" fill="var(--highlight)" />
             <path d="M4 10h2V8h2v1h2V6h2v2h-2v3H8v-1H6v2H4Z" fill="var(--pixel-ink)" />
           </svg>
-          <span>MarketDesk</span>
+          <div className={styles.brandLabel}>
+            <span>MarketDesk</span>
+            <span className={styles.version}>v{version}</span>
+          </div>
         </div>
         <ThemeToggle />
       </header>
