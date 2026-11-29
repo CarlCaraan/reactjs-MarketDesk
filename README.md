@@ -40,6 +40,8 @@ npm run dev
 
 Open the `Local:` URL printed by Vite. Use `npm run lint` and `npm run build` to check the frontend. The six-digit PIN gate is for local use, not internet-facing authentication.
 
+**Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually; imports are not implemented yet.
+
 ## Version 0.1.0 — Change Notes
 
 **Development baseline**, not a published release. The navbar reads the app version from `package.json`.
@@ -48,7 +50,7 @@ Open the `Local:` URL printed by Vite. Use `npm run lint` and `npm run build` to
 | --- | --- | --- |
 | Landing page | Compact responsive layout, Paper and Graphite themes, radial theme transition, grayscale pixel art, decorative market-chart pattern, and version label | Desktop and mobile checked |
 | Workspace access | Six masked boxes, invalid PIN and cooldown messages, session restore on refresh, and sign-out | Browser-tested against FastAPI and temporary PostgreSQL |
-| Dashboard | Unlocked placeholder only; no live market data or portfolio features yet | In scope for later milestones |
+| Dashboard | Post-login Overview, desktop sidebar and mobile bottom menu, planned-feature empty states, and a decorative animated grayscale pixel sprite. No live market data or portfolio CRUD yet. | Browser checks cover navigation, responsive layout, and reduced motion |
 
 ## Roadmap and versioning
 
