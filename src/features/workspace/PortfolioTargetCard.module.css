@@ -1,0 +1,12 @@
+.card { margin-block-end: .7rem; }
+.form { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-block: .45rem .2rem; }
+.form label { display: grid; gap: .18rem; min-width: 0; font-size: .82rem; }
+.form label:first-child { flex: 1 1 8rem; max-width: 15rem; }
+.form input, .form select { width: 100%; min-height: 44px; padding: .35rem .5rem; color: var(--ink); border: 1px solid var(--control-rule); border-radius: .25rem; background: var(--field-fill); }
+.form option { color: var(--ink); background: var(--paper); }
+.form :is(input, select):focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.result { display: grid; gap: .16rem; margin-block-start: .55rem; }
+.result strong { overflow-wrap: anywhere; }
+.result a { text-decoration: underline; }
+.track { display: flex; align-items: center; gap: .55rem; max-width: 27rem; font-size: .8rem; color: var(--muted); }
+.track progress { flex: 1; min-width: 0; accent-color: var(--pixel); }

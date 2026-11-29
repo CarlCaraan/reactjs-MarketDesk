@@ -1,0 +1,17 @@
+.badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem .38rem;
+  padding: .28rem .53rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--field-fill);
+  color: var(--muted);
+  font-size: .72rem;
+}
+.badge strong { color: var(--ink); }
+.dot { width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; }
+.badge[data-phase='regular'] .dot { color: var(--pixel); }
+.badge:is([data-phase='pre-market'], [data-phase='post-market'], [data-phase='overnight']) .dot { color: var(--accent); }

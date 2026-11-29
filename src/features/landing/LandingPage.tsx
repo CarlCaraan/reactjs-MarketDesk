@@ -10,10 +10,13 @@ import styles from './LandingPage.module.css'
 const contents = ['Stock news', 'Trade history', 'AI stock research', 'Learning goals']
 
 export function LandingPage() {
+  // undefined = chine-check pa; null = signed out; object = signed in.
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
+  const [pinChanged, setPinChanged] = useState(false)
 
+  // Sa pag-open o refresh, ang backend ang nagva-validate ng existing cookie.
   useEffect(() => {
     const check = new AbortController()
     void getSession(check.signal).then((result) => {
@@ -37,8 +40,9 @@ export function LandingPage() {
     }
   }
 
+  // May valid session na, kaya workspace ang ipapakita imbes na PIN form.
   if (session) {
-    return <Workspace name={session.display_name} signingOut={signingOut} signOutError={signOutError} onSignOut={() => void signOut()} onSessionExpired={() => setSession(null)} />
+    return <Workspace name={session.display_name} signingOut={signingOut} signOutError={signOutError} onSignOut={() => void signOut()} onSessionExpired={() => setSession(null)} onPinChanged={() => { setPinChanged(true); setSession(null) }} />
   }
 
   return (
@@ -72,9 +76,10 @@ export function LandingPage() {
             <p className={styles.description}>Follow the market, track your trades, and use AI to research ideas and plan what to learn next.</p>
           </section>
           <div className={styles.accessStage}>
+            {pinChanged && <p className={styles.note} role="status">PIN updated. Sign in with your new PIN.</p>}
             {session === undefined ? (
               <p className={styles.note} role="status">Checking your session…</p>
-            ) : <AccessCard onUnlock={setSession} />}
+            ) : <AccessCard onUnlock={(owner) => { setPinChanged(false); setSession(owner) }} />}
           </div>
         </div>
 

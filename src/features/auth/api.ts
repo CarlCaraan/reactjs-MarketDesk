@@ -11,6 +11,7 @@ export class AuthError extends Error {
   }
 }
 
+// Same-origin ang request: browser ang kusang nagdadala ng HttpOnly cookie.
 async function request(path: string, options?: RequestInit) {
   const response = await fetch(`/api/v1/auth/${path}`, {
     ...options,
@@ -24,6 +25,7 @@ async function request(path: string, options?: RequestInit) {
   return response
 }
 
+// I-check ang hugis ng JSON bago gamitin ang data sa React.
 async function readSession(response: Response): Promise<Session> {
   const body: unknown = await response.json()
   if (typeof body !== 'object' || body === null || !('display_name' in body) || typeof body.display_name !== 'string') {
@@ -45,6 +47,13 @@ export async function unlock(pin: string): Promise<Session> {
   return readSession(await request('unlock', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }),
   }))
+}
+
+export async function changePin(currentPin: string, newPin: string) {
+  await request('change-pin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
+  })
 }
 
 export async function logout() {

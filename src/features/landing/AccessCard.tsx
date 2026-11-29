@@ -10,7 +10,9 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
   const [error, setError] = useState('')
   const [retryAt, setRetryAt] = useState<number | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const unlocking = useRef(false)
 
+  // Gamitin ang cooldown na ibinigay ng API bago muling payagan ang input.
   useEffect(() => {
     if (retryAt === null) return
     const timer = window.setTimeout(() => {
@@ -20,14 +22,15 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
     return () => window.clearTimeout(timer)
   }, [retryAt])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (code.length !== 6 || pending || retryAt !== null) return
+  async function submitCode(pin: string) {
+    if (pin.length !== 6 || unlocking.current || retryAt !== null) return
+    // Guard immediately in case Enter arrives before React renders pending state.
+    unlocking.current = true
     setPending(true)
     setError('')
     setCode('')
     try {
-      onUnlock(await unlock(code))
+      onUnlock(await unlock(pin))
     } catch (cause) {
       if (cause instanceof AuthError && cause.status === 429) {
         setRetryAt(Date.now() + cause.retryAfter * 1000)
@@ -39,8 +42,21 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
         input.current?.focus()
       }
     } finally {
+      unlocking.current = false
       setPending(false)
     }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void submitCode(code)
+  }
+
+  // Pag kumpleto na ang anim na digit, i-submit agad nang walang Enter.
+  function updateCode(value: string) {
+    const pin = value.replace(/\D/g, '').slice(0, 6)
+    if (pin.length === 6) void submitCode(pin)
+    else setCode(pin)
   }
 
   return (
@@ -68,8 +84,9 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
           aria-describedby="access-note"
           value={code}
           readOnly={pending || retryAt !== null}
-          onChange={(event) => setCode(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))}
+          onChange={(event) => updateCode(event.currentTarget.value)}
         />
+        {/* Display lang ang anim na kahon; iisang input ang tumatanggap ng PIN. */}
         <div className={styles.codeSlots} aria-hidden="true">
           {Array.from({ length: 6 }, (_, index) => (
             <span
@@ -86,7 +103,7 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
         {pending ? 'Unlocking…' : 'Open workspace'}
         <svg width="14" height="14" viewBox="0 0 7 7" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true"><path d="M2 0h1v1h1v1h1v1h1v1H5v1H4v1H3v1H2Z" /></svg>
       </button>
-      <p className={styles.note} id="access-note" role="status">{error || 'Enter your personal PIN to continue.'}</p>
+      <p className={styles.note} id="access-note" role="status">{pending ? 'Checking your PIN…' : error || 'Enter six digits to unlock automatically.'}</p>
       </form>
     </section>
   )

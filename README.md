@@ -40,7 +40,17 @@ npm run dev
 
 Open the `Local:` URL printed by Vite. Use `npm run lint` and `npm run build` to check the frontend. The six-digit PIN gate is for local use, not internet-facing authentication.
 
-**Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually; imports are not implemented yet.
+**Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually, then click **Scan reports** to review extracted trades. The preview does not save transactions. After applying backend migration `sql/002_portfolio.sql`, click **Import ready trades**. Saved transactions and share balances load from PostgreSQL. Overview shows trade cash history, fees, and recent transactions (not live market value or P&L).
+
+## Portfolio target
+
+Set a target in PHP or USD in the Portfolio tab. The target stays in this browser; trade totals still come from PostgreSQL. Progress uses net cash invested from imported trades, not market value or profit. PHP targets use a dated [Frankfurter USD/PHP reference rate](https://frankfurter.dev/) to show an estimated USD shortfall. The FX request sends no target or trade data. If the rate is unavailable, the card shows the saved goal without estimating a shortfall.
+
+The eye icon on Overview and Portfolio hides summary amounts, cash history, and target progress from view. It remembers the setting in this browser. Individual transactions stay visible; this is a display preference, not an access control.
+
+## US market phase
+
+The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.
 
 ## Version 0.1.0 — Change Notes
 
@@ -50,10 +60,10 @@ Open the `Local:` URL printed by Vite. Use `npm run lint` and `npm run build` to
 | --- | --- | --- |
 | Landing page | Compact responsive layout, Paper and Graphite themes, radial theme transition, grayscale pixel art, decorative market-chart pattern, and version label | Desktop and mobile checked |
 | Workspace access | Six masked boxes, invalid PIN and cooldown messages, session restore on refresh, and sign-out | Browser-tested against FastAPI and temporary PostgreSQL |
-| Dashboard | Post-login Overview, desktop sidebar and mobile bottom menu, planned-feature empty states, and a decorative animated grayscale pixel sprite. No live market data or portfolio CRUD yet. | Browser checks cover navigation, responsive layout, and reduced motion |
+| Dashboard | Post-login Overview, desktop sidebar and mobile bottom menu, planned-feature empty states, and a decorative animated grayscale pixel sprite. Includes read-only positions and transaction history from the Gotrade import. No live market data. | Browser checks cover navigation, responsive layout, and reduced motion |
 
 ## Roadmap and versioning
 
-- **Planned features:** stock news and watchlist, transaction history and holdings, AI-assisted research, learning goals, and the MarketDesk morning digest.
+- **Planned features:** stock news and watchlist, live valuation and P&L, AI-assisted research, learning goals, and the MarketDesk morning digest.
 - **Planned tooling:** TradingView Lightweight Charts for visualization; GitHub Actions, Docker, and Azure for CI/CD and deployment; Apps Script for email delivery.
 - Use `MAJOR.MINOR.PATCH` in app metadata and `vMAJOR.MINOR.PATCH` for verified release tags. Frontend and backend versions are tracked independently. Log changes under the relevant version before tagging.

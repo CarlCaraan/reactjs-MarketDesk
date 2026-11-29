@@ -17,7 +17,11 @@
 }
 
 .top, .rail, .bottom { border-radius: .55rem; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .7rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .7rem; flex-wrap: wrap; }
+.marketStatus { margin-inline-start: auto; }
+@media (max-width: 520px) {
+  .marketStatus { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
+}
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 750; letter-spacing: -.025em; }
 .brand svg { flex: none; background: var(--screen); color: var(--pixel); }
 .version { color: var(--muted); font: 500 .69rem/1.2 var(--label); white-space: nowrap; }
@@ -32,6 +36,10 @@
 .rail button[aria-current='page'], .bottom button[aria-current='page'] { background: var(--screen); color: var(--pixel); font-weight: 700; }
 .rail button[aria-current='page'] i { background: var(--pixel); }
 .content { min-width: 0; }
+.pageTitle { display: flex; align-items: center; gap: .25rem; }
+.eye { display: grid; align-items: center; justify-items: start; flex: none; width: 44px; min-height: 44px; padding-inline-start: .3rem; border: 0; border-radius: .3rem; background: transparent; color: var(--muted); cursor: pointer; }
+.eye:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+@media (hover: hover) { .eye:hover { color: var(--ink); } }
 .content h1 { margin: .1rem 0; font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.15; letter-spacing: -.046em; font-weight: 750; }
 .subtitle { margin: .2rem 0 .7rem; }
 .content p:not(:global(.eyebrow)) { color: var(--muted); }
@@ -60,6 +68,23 @@
 .action { min-height: 44px; padding: .35rem .6rem; border: 1px solid var(--control-rule); border-radius: .25rem; color: var(--pixel); background: var(--screen); font-size: .84rem; font-weight: 650; cursor: pointer; }
 .action:disabled { cursor: wait; opacity: .7; }
 .more { justify-items: start; }
+.pinForm { margin-block: .55rem .15rem; }
+.pinForm fieldset { display: grid; gap: .5rem; max-width: 19rem; min-width: 0; }
+.pinForm label { display: grid; gap: .18rem; font-size: .84rem; }
+.pinForm input { width: 100%; min-height: 44px; padding: .36rem .55rem; border: 1px solid var(--control-rule); border-radius: .25rem; background: var(--field-fill); color: inherit; }
+.pinForm input:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.pinForm button { justify-self: start; }
+.reportActions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .45rem; }
+.reportLayout > :nth-child(n + 3) { grid-column: 1 / -1; }
+.dataList { list-style: none; margin: .45rem 0 0; padding: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.dataList li { display: flex; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px solid var(--rule); }
+.metrics strong { overflow-wrap: anywhere; }
+.reportResult { margin-top: .65rem; }
+.reportResult h3 { overflow-wrap: anywhere; font-size: .85rem; font-weight: 700; }
+.previewScroll { max-width: 100%; overflow-x: auto; margin-top: .3rem; }
+.previewTable { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.previewTable th, .previewTable td { padding: .42rem .55rem; text-align: start; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.previewTable td:last-child p { white-space: normal; min-width: 9rem; }
 .bottom { display: none; }
 
 .sprite {
