@@ -178,6 +178,10 @@
 }
 .codeGroup:focus-within .nextSlot { outline: 2px solid var(--pixel-frame); outline-offset: 1px; }
 .open { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: center; gap: .65rem; margin-top: .6rem; border: 1px solid var(--rule); border-radius: .25rem; color: var(--muted); background: var(--button-fill); box-shadow: inset 0 -2px var(--rule); font-size: .9rem; font-weight: 600; cursor: not-allowed; }
+.open:enabled { background: var(--pixel-screen); color: var(--pixel-ink); border-color: var(--pixel-frame); cursor: pointer; }
+@media (hover: hover) {
+  .open:enabled:hover { box-shadow: inset 0 -2px var(--pixel-frame); }
+}
 .note { margin-top: .5rem; color: var(--muted); font-size: .8rem; line-height: 1.4; text-align: center; }
 
 .contentsList { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .65rem; margin-inline: auto; max-width: 34rem; color: var(--muted); font-size: .77rem; }

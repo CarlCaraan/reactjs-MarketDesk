@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
 import { version } from '../../../package.json'
+import { getSession, logout } from '../auth/api'
+import type { Session } from '../auth/api'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { AccessCard } from './AccessCard'
 import styles from './LandingPage.module.css'
@@ -6,6 +9,33 @@ import styles from './LandingPage.module.css'
 const contents = ['Stock news', 'Trade history', 'AI stock research', 'Learning goals']
 
 export function LandingPage() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+
+  useEffect(() => {
+    const check = new AbortController()
+    void getSession(check.signal).then((result) => {
+      if (!check.signal.aborted) setSession(result)
+    }, () => {
+      if (!check.signal.aborted) setSession(null)
+    })
+    return () => check.abort()
+  }, [])
+
+  async function signOut() {
+    setSigningOut(true)
+    setSignOutError('')
+    try {
+      await logout()
+      setSession(null)
+    } catch {
+      setSignOutError('Could not sign out. Please try again.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
   return (
     <div className={styles.site}>
       <svg className={styles.marketPattern} viewBox="0 0 960 320" aria-hidden="true" focusable="false">
@@ -33,11 +63,22 @@ export function LandingPage() {
         <div className={styles.hero}>
           <section className={styles.intro} aria-labelledby="welcome-title">
             <p className={`eyebrow ${styles.kicker}`}><span aria-hidden="true" />Your personal investing notebook<span aria-hidden="true" /></p>
-            <h1 id="welcome-title">Hello Carl, <em>welcome back.</em></h1>
+            <h1 id="welcome-title">Hello {session?.display_name ?? 'Carl'}, <em>welcome back.</em></h1>
             <p className={styles.description}>Follow the market, track your trades, and use AI to research ideas and plan what to learn next.</p>
           </section>
           <div className={styles.accessStage}>
-            <AccessCard />
+            {session === undefined ? (
+              <p className={styles.note} role="status">Checking your session…</p>
+            ) : session ? (
+              <section className={`glass ${styles.access}`} aria-labelledby="workspace-title">
+                <h2 id="workspace-title">Workspace unlocked</h2>
+                <p className={styles.note}>You’re signed in. The dashboard is not built yet.</p>
+                <button className={styles.open} type="button" disabled={signingOut} onClick={() => void signOut()}>
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+                {signOutError && <p className={styles.note} role="status">{signOutError}</p>}
+              </section>
+            ) : <AccessCard onUnlock={setSession} />}
           </div>
         </div>
 

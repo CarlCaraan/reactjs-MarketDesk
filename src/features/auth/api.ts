@@ -1,0 +1,52 @@
+export type Session = { display_name: string }
+
+export class AuthError extends Error {
+  readonly status: number
+  readonly retryAfter: number
+
+  constructor(status: number, retryAfter: number) {
+    super('Authentication request failed')
+    this.status = status
+    this.retryAfter = retryAfter
+  }
+}
+
+async function request(path: string, options?: RequestInit) {
+  const response = await fetch(`/api/v1/auth/${path}`, {
+    ...options,
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    const seconds = Number.parseInt(response.headers.get('Retry-After') ?? '', 10)
+    throw new AuthError(response.status, Number.isFinite(seconds) ? Math.max(1, seconds) : 300)
+  }
+  return response
+}
+
+async function readSession(response: Response): Promise<Session> {
+  const body: unknown = await response.json()
+  if (typeof body !== 'object' || body === null || !('display_name' in body) || typeof body.display_name !== 'string') {
+    throw new Error('Invalid session response')
+  }
+  return { display_name: body.display_name }
+}
+
+export async function getSession(signal: AbortSignal): Promise<Session | null> {
+  try {
+    return await readSession(await request('session', { signal }))
+  } catch (error) {
+    if (error instanceof AuthError && error.status === 401) return null
+    throw error
+  }
+}
+
+export async function unlock(pin: string): Promise<Session> {
+  return readSession(await request('unlock', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }),
+  }))
+}
+
+export async function logout() {
+  await request('logout', { method: 'POST' })
+}
