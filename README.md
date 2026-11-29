@@ -27,18 +27,29 @@ Playwright was used for local browser verification; it is not an application dep
 
 `React → same-origin Vite dev proxy → FastAPI → PostgreSQL`
 
-`src/features/landing/` owns the access screen and visual layout, `src/features/auth/` owns the API client, and `src/style.css` holds shared theme tokens. FastAPI verifies the PIN and manages the session. React stores neither the PIN nor the session token in browser storage; only the theme preference is saved to `localStorage`.
+| Where to start | What it does |
+| --- | --- |
+| [`src/main.tsx`](src/main.tsx) and [`src/style.css`](src/style.css) | Mount the React app and load global theme tokens |
+| [`src/features/landing/`](src/features/landing/) and [`src/features/auth/`](src/features/auth/) | PIN entry, session restore, and same-origin auth requests |
+| [`src/features/workspace/`](src/features/workspace/) | Navigation, portfolio screens, report import, settings, and daily footer |
+| [`src/features/market/`](src/features/market/) | Calculate and display the scheduled U.S. market phase |
+
+FastAPI verifies the PIN and issues the HttpOnly session cookie. The browser saves the theme, amount visibility, portfolio target, and daily quote in `localStorage`, but not the PIN or session token.
 
 ## Run locally
 
-Start the configured backend on `127.0.0.1:8000` using its README. Then, from the frontend repository:
+On the configured Windows machine, the **MarketDesk** desktop shortcut starts FastAPI and Vite when needed and opens `http://localhost:5173`. The shortcut and launcher are local files, not included in this repository.
 
-```sh
-npm ci
-npm run dev
+For manual startup, first start the configured backend on `127.0.0.1:8000` using its README. Then open Command Prompt in the frontend repository:
+
+```cmd
+npm.cmd ci
+npm.cmd run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Open the `Local:` URL printed by Vite. Use `npm run lint` and `npm run build` to check the frontend. The six-digit PIN gate is for local use, not internet-facing authentication.
+Run `npm.cmd ci` after cloning or when the lockfile changes. Open `http://localhost:5173` and keep the terminal open while using the app; press **Ctrl+C** to stop Vite. Use `npm test`, `npm run lint`, and `npm run build` to verify the frontend. The six-digit PIN gate is for local use, not internet-facing authentication.
+
+**Access:** The sixth digit submits the PIN automatically. Change it in **Settings → Change PIN**; a successful change signs out existing sessions.
 
 **Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually, then click **Scan reports** to review extracted trades. The preview does not save transactions. After applying backend migration `sql/002_portfolio.sql`, click **Import ready trades**. Saved transactions and share balances load from PostgreSQL. Overview shows trade cash history, fees, and recent transactions (not live market value or P&L).
 
@@ -50,7 +61,9 @@ The eye icon on Overview and Portfolio hides summary amounts, cash history, and 
 
 ## Daily footer quote
 
-The quote alternates at midnight in the Philippines between a KJV verse from [Bible API](https://bible-api.com/) and an inspirational quote from [ZenQuotes](https://zenquotes.io/). FastAPI fetches plain text from the providers; the browser keeps the result for the current day. If a provider is unavailable, the footer uses the built-in rotation instead. No portfolio figures are sent to quote providers.
+The quote alternates at midnight in the Philippines between a KJV verse from [Bible API](https://bible-api.com/) and an inspirational quote from [ZenQuotes](https://zenquotes.io/). FastAPI fetches plain text from the providers; the browser keeps the result for the current day. If there is no saved quote for that day and the API is unavailable, the footer uses the built-in fallback in [`dailyQuote.ts`](src/features/workspace/dailyQuote.ts). No portfolio figures are sent to quote providers. The footer credit is `Carl Caraan © 2026`.
+
+The **Alerts** panel is a placeholder below the desktop sidebar (below the main content on mobile). It does not generate or receive notifications yet.
 
 ## US market phase
 
@@ -63,8 +76,10 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 | Area | Change notes | Verification |
 | --- | --- | --- |
 | Landing page | Compact responsive layout, Paper and Graphite themes, radial theme transition, grayscale pixel art, decorative market-chart pattern, and version label | Desktop and mobile checked |
-| Workspace access | Six masked boxes, invalid PIN and cooldown messages, session restore on refresh, and sign-out | Browser-tested against FastAPI and temporary PostgreSQL |
-| Dashboard | Post-login Overview, desktop sidebar and mobile bottom menu, planned-feature empty states, and a decorative animated grayscale pixel sprite. Includes read-only positions and transaction history from the Gotrade import. No live market data. | Browser checks cover navigation, responsive layout, and reduced motion |
+| Workspace access | Auto-submit on the sixth digit, session restore, PIN changes, and sign-out | Browser-tested against FastAPI and temporary PostgreSQL |
+| Portfolio | Gotrade preview and import, share balances, transactions, cash history, PHP/USD target, and amount visibility toggle | Browser tests cover import, target persistence, and show/hide |
+| Market phase | Scheduled U.S. session badge; no live Gotrade sync or quote feed | Schedule tests cover DST and holidays |
+| Workspace layout | Responsive navigation, Alerts placeholder, rotating sourced footer quote with offline fallback | Browser checks cover placement, day change, and fallback |
 
 ## Roadmap and versioning
 
