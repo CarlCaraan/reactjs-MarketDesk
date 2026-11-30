@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseTarget, parseUsdPhpRate, targetProgress } from './portfolioTarget'
 import type { Currency, PortfolioTarget } from './portfolioTarget'
-import styles from './Workspace.module.css'
+import styles from '../../workspace/Workspace.module.css'
 import targetStyles from './PortfolioTargetCard.module.css'
 
 const storageKey = 'marketdesk-portfolio-target'

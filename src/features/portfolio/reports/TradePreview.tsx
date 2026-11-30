@@ -1,4 +1,4 @@
-import styles from './Workspace.module.css'
+import styles from '../../workspace/Workspace.module.css'
 
 export type Preview = {
   warnings: string[]

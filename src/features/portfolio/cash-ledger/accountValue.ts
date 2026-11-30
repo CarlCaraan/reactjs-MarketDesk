@@ -1,4 +1,4 @@
-import type { Currency } from './portfolioTarget'
+import type { Currency } from '../target/portfolioTarget'
 
 type AccountValue = { amount: string; currency: Currency }
 

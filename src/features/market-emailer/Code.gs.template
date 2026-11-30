@@ -1,0 +1,549 @@
+/* Paste into a new Google Apps Script project as Code.gs. */
+const MARKETDESK = /* MARKETDESK_CONFIG */;
+const BRIEF = Object.freeze({
+  ...MARKETDESK,
+  zone: 'Asia/Manila',
+  name: 'Daily US Market Briefing',
+  natesId: '61586359682286',
+  natesPage: 'https://www.facebook.com/profile.php?id=61586359682286',
+  natesVerifiedPosts: {'1795321879':{url:'https://www.facebook.com/permalink.php?story_fbid=pfbid04CDpGkYhz2wvnaAFDmQ8XgUhG78BNigorzSEGTEFBTqMyVdXaXEChuDzmWmiqYEjl&id=61586359682286',summary:'Para kay Nates, posibleng pagkakataon ang pagbaba ng S&P 500 para sa mga wala pang exposure dito.'}},
+  feeds: [
+    {name:'CNBC Markets', group:'market', url:'https://www.cnbc.com/id/10000664/device/rss/rss.html'},
+    {name:'Google News (markets)', group:'market', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(Wall Street OR S&P 500 OR Nasdaq) (site:reuters.com OR site:apnews.com OR site:cnbc.com OR site:finance.yahoo.com OR site:marketwatch.com) when:3d') + '&hl=en-US&gl=US&ceid=US:en'},
+    ...(MARKETDESK.symbols.length ? [
+      {name:'Yahoo Finance (Portfolio)', group:'watch', url:'https://feeds.finance.yahoo.com/rss/2.0/headline?s=' + encodeURIComponent(MARKETDESK.symbols.join(',')) + '&region=US&lang=en-US'},
+      {name:'Google News (Portfolio)', group:'watch', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(' + MARKETDESK.symbols.join(' OR ') + ') (stock OR ETF OR earnings) when:3d') + '&hl=en-US&gl=US&ceid=US:en'}
+    ] : [])
+  ]
+});
+
+function html_(value) {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function cleanLink_(value) {
+  const match = /^https:\/\/[a-z0-9][a-z0-9.-]*(?::443)?(?:[/?#][^\s<>"']*)?$/i.exec(String(value || '').trim());
+  if (!match) return '';
+  const parts = match[0].split('#', 1)[0].split('?');
+  const query = parts.slice(1).join('?').split('&').filter(q => q && !/^(utm_[^=]*|fbclid|gclid|__source|guccounter)(=|$)/i.test(q));
+  return parts[0] + (query.length ? '?' + query.join('&') : '');
+}
+
+function select_(rows, now, max, seen) {
+  const out = [];
+  const sorted = rows.slice().sort((a,b) => b.time - a.time);
+  for (const row of sorted) {
+    if (out.length === max) break;
+    const title = String(row.title || '').trim();
+    const link = cleanLink_(row.link);
+    const age = +now - row.time;
+    if (!title || !link || !Number.isFinite(age) || age < 0 || age > 72 * 3600000) continue;
+    const key = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (seen.has(key) || seen.has(link)) continue;
+    seen.add(key); seen.add(link);
+    out.push({title, link, time:row.time, source:row.source || 'Publisher', summary:row.summary || ''});
+  }
+  return out;
+}
+
+function localDate_(now) {
+  const manila = new Date(+now + 8 * 3600000);
+  const month = ['January','February','March','April','May','June','July','August','September','October','November','December'][manila.getUTCMonth()];
+  return month + ' ' + manila.getUTCDate() + ', ' + manila.getUTCFullYear();
+}
+
+function petsa_(now) {
+  const month = ['Enero','Pebrero','Marso','Abril','Mayo','Hunyo','Hulyo','Agosto','Setyembre','Oktubre','Nobyembre','Disyembre'];
+  const manila = new Date(+now + 8 * 3600000);
+  return month[manila.getUTCMonth()] + ' ' + manila.getUTCDate() + ', ' + manila.getUTCFullYear();
+}
+
+function tagalogTitle_(title) {
+  try {
+    return typeof LanguageApp === 'undefined' ? title : (String(LanguageApp.translate(title, 'en', 'tl') || '').trim() || title);
+  } catch (e) {
+    console.warn('Hindi naisalin ang isang pamagat; gagamitin ang orihinal.');
+    return title;
+  }
+}
+
+function extraFacebookPost_(markup, now, lastKey, page) {
+  const props = /"pageID"\s*:\s*"(\d+)"\s*,\s*"pageName"\s*:\s*("(?:[^"\\]|\\.)*")[\s\S]*?"timelinePosts"\s*:\s*(\[[\s\S]*?\])\s*,\s*"pluginHeight"/.exec(markup);
+  if (!props) return null;
+  const [, id, encodedName, encodedPosts] = props;
+  const slug = page.split('/').pop();
+  const expectedId = /^(?:profile\.php\?id=)?(\d+)$/.exec(slug)?.[1];
+  if (expectedId && id !== expectedId) return null;
+  const posts = JSON.parse(encodedPosts);
+  if (!Array.isArray(posts)) return null;
+  const sourceLinks = item => [item.permalink,item.permalinkUrl,item.postUrl].map(cleanLink_);
+  const fromSlug = link => /^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(link) && link.split('/')[3]?.toLowerCase() === slug && /\/(?:posts|photos|videos)\//i.test(link);
+  // For vanity URLs require a matching post URL before attributing the timeline.
+  if (!expectedId && !posts.some(item => sourceLinks(item).some(fromSlug))) return null;
+  const name = JSON.parse(encodedName);
+  const topic = /\b(s\s*&\s*p\s*500|sp\s*500|us stocks?|nasdaq|dow|stock market|stocks?|etf|vti|qqqm|voo|nvidia|nvda|market)\b/i;
+  const opinion = /\b(i think|i might|in my|my view|opinion|sa tingin|sa palagay|mukhang|posibleng|buying opportunit|good opportunit|looks like|balak ko|para sa akin|maganda na bumili|bumili|dirt cheap|hold)\w*/i;
+  const promo = /https?:|heygotrade\.com|t\.me\/|lagay mo|\bcircle\b|\breferral\b|\bsubscribe\b|\bjoin (the|our)\b|loob ng group|\bsign up\b/i;
+  for (const item of posts.slice().sort((a,b) => Number(b.createdTime) - Number(a.createdTime))) {
+    const key = Number(item.createdTime);
+    const time = key * 1000;
+    const age = +now - time;
+    if (!Number.isSafeInteger(key) || key <= (Number(lastKey) || 0) || age < 0 || age > 72 * 3600000) continue;
+    const parts = String(item.message || '').split(/\r?\n\s*\r?\n/).map(x => x.trim()).filter(Boolean);
+    const relevant = parts.filter(x => topic.test(x) && opinion.test(x) && !promo.test(x));
+    if (!relevant.length) continue;
+    const sample = relevant[0].replace(/\s+/g, ' ');
+    const excerpt = sample.length > 235 ? sample.slice(0,230).replace(/\s+\S*$/, '') + '…' : sample;
+    const exact = sourceLinks(item).find(link => fromSlug(link) ||
+      new RegExp('^https://(?:www[.]|m[.])?facebook[.]com/(?:' + id + '/(?:posts|photos|videos)/|permalink[.]php[?](?:[^#]*&)?id=' + id + '(?:&|$))', 'i').test(link));
+    const known = id === BRIEF.natesId ? BRIEF.natesVerifiedPosts[String(key)] : null;
+    return {name, key:String(key), date:petsa_(new Date(time)), text:excerpt, summary:known?.summary || '', url:exact || known?.url || page};
+  }
+  return null;
+}
+
+function readFacebookPage_(page, now, lastKey) {
+  const url = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(page) + '&tabs=timeline';
+  try {
+    const response = UrlFetchApp.fetch(url, {muteHttpExceptions:true,followRedirects:false,headers:{'User-Agent':'Mozilla/5.0'}});
+    if (response.getResponseCode() !== 200) throw new Error('HTTP ' + response.getResponseCode());
+    return extraFacebookPost_(response.getContentText(),now,lastKey,page);
+  } catch (e) {
+    console.warn('Hindi mabasa ang pampublikong Facebook timeline: ' + String(e.message || e));
+    return null;
+  }
+}
+
+const IDEA_ETFS = {SCHD:'Mga kumpanyang may dibidendo; bantayan kung iba ang galaw kumpara sa growth stocks.',IWM:'Maliliit na kumpanyang U.S.; bantayan ang epekto ng interest rates at gastos sa pangungutang.',SMH:'Semiconductor ETF; bantayan kung malawak ang galaw sa mga chipmaker.',XLV:'Healthcare ETF; bantayan kung iba ang galaw ng healthcare kumpara sa mas malawak na market.',XLE:'Energy ETF; bantayan kung kasabay ng energy stocks ang galaw ng langis.'};
+const IDEA_STOCKS = 'NVDA AMD AVGO AAPL MSFT AMZN GOOGL META DELL ADI HPE COST WMT'.split(' ');
+const SERIES = [{symbol:'^GSPC',name:'S&P 500'},{symbol:'^IXIC',name:'Nasdaq Composite'},{symbol:'^DJI',name:'Dow Jones'},...MARKETDESK.symbols.map(symbol=>({symbol,name:symbol,kind:'core'})),
+  ...Object.keys(IDEA_ETFS).filter(s=>!MARKETDESK.symbols.includes(s)).map(symbol=>({symbol,name:symbol,kind:'etf'})),...IDEA_STOCKS.filter(s=>!MARKETDESK.symbols.includes(s)).map(symbol=>({symbol,name:symbol,kind:'stock'}))];
+const BEA = 'https://www.bea.gov/news/schedule';
+const NYSE = 'https://www.nyse.com/markets/hours-calendars';
+const NASDAQ = 'https://www.nasdaq.com/market-activity/earnings';
+const WEB_HEADERS = {'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36','Accept':'application/json,text/html,*/*'};
+function et_(d,f) { return Utilities.formatDate(d,'America/New_York',f); }
+function plusDays_(iso,n) { return new Date(Date.parse(iso+'T12:00:00Z')+n*86400000).toISOString().slice(0,10); }
+function chartUrl_(s) { return 'https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s)+'?range=5d&interval=1d'; }
+function quoteFromChart_(payload,spec,now) {
+  const series=payload?.chart?.result?.[0], closes=series?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(series?.timestamp)||!Array.isArray(closes)) return null;
+  const today=et_(now,'yyyy-MM-dd');
+  const last=et_(now,'HH:mm')<'16:15'?plusDays_(today,-1):today;
+  const bars=series.timestamp.map((ts,i)=>({date:Number.isFinite(ts)?et_(new Date(ts*1000),'yyyy-MM-dd'):'',close:closes[i]}))
+    .filter(x=>x.date&&x.date<=last&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>b.date.localeCompare(a.date));
+  const top=bars[0]; if(!top||top.date<plusDays_(today,-7))return null;
+  const prev=bars.find(x=>x.date<top.date);
+  return {...spec,...top,pct:prev?(top.close/prev.close-1)*100:null,url:'https://finance.yahoo.com/quote/'+encodeURIComponent(spec.symbol)+'/history/'};
+}
+function fetchBatch_(urls) {
+  try { return UrlFetchApp.fetchAll(urls.map(url=>({url,muteHttpExceptions:true,followRedirects:true,headers:WEB_HEADERS}))).map((x,i)=>{
+    const status=x.getResponseCode();
+    if(status===200)return x.getContentText();
+    if(status>=400)console.warn('HTTP '+status+' mula sa '+String(urls[i]).split('/')[2]);
+    return '';
+  }); }
+  catch(e) { console.warn(String(e.message||e)); return []; }
+}
+function readQuotes_(now) {
+  return fetchBatch_(SERIES.map(x=>chartUrl_(x.symbol))).map((s,i)=>{try{return quoteFromChart_(JSON.parse(s),SERIES[i],now);}catch(e){return null;}}).filter(Boolean);
+}
+function readable_(input) {
+  const entities={amp:'&',quot:'"',apos:"'",nbsp:' ',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”',ndash:'–',mdash:'—'};
+  return String(input||'').replace(/<[^>]*>/g,' ').replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(m,k)=>{
+    try{return k[0]==='#'?String.fromCodePoint(k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1))):(entities[k.toLowerCase()]??m);}catch(e){return m;}
+  }).replace(/\s+/g,' ').trim();
+}
+function ymd_(label,year) {
+  const d=new Date(readable_(label).replace(/\*+/g,'').replace(/^\w+day,\s*/i,'').replace(/\s+\(.+\)/,'').trim()+' '+year+' 12:00:00 UTC');
+  return Number.isFinite(+d)?d.toISOString().slice(0,10):'';
+}
+function calendarFromPages_(bea,nyse,start,end) {
+  const out=[]; const add=(date,label,url)=>{if(date&&date>=start&&date<=end)out.push({date,label,url});};
+  const year=start.slice(0,4);
+  for(const row of bea.matchAll(/<tr\b[^>]*class="[^"]*scheduled-releases-type-press[^"]*"[^>]*>([\s\S]*?)<\/tr>/gi)){
+    const day=/class="release-date"[^>]*>([^<]+)/i.exec(row[1])?.[1];
+    const time=/<small\b[^>]*>([^<]+)/i.exec(row[1])?.[1];
+    const title=readable_(/<td\b[^>]*class="release-title[^>]*>([\s\S]*?)<\/td>/i.exec(row[1])?.[1]);
+    const label=/^GDP\b/i.test(title)?'GDP ng U.S. — '+title:/^Personal Income and Outlays/i.test(title)?'PCE inflation, kita at paggasta sa U.S. — '+title:'';
+    if(day&&label) add(ymd_(day,year),label+(time?' · '+readable_(time)+' ET':''),BEA);
+  }
+  const tables=[...nyse.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
+  const t=tables.find(m=>m[1].includes('Thanksgiving Day'))?.[1]||'';
+  const years=[...(t.split('</thead>')[0]).matchAll(/<th\b[^>]*>\s*(20\d{2})\s*<\/th>/gi)].map(m=>m[1]);
+  for(const row of t.matchAll(/<tr\b[^>]*>\s*<th\b[^>]*>([^<]+)<\/th>([\s\S]*?)<\/tr>/gi)){
+    [...row[2].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].forEach((cell,i)=>{if(years[i])add(ymd_(cell[1],years[i]),'Sarado ang NYSE — '+readable_(row[1]),NYSE);});
+  }
+  const plain=readable_(nyse);
+  for(const m of plain.matchAll(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday),\s+((?:July|November|December)\s+\d{1,2}),\s+(20\d{2})\b/gi)) {
+    if(plain.slice(Math.max(0,m.index-280),m.index).toLowerCase().includes('close early at 1:00 p.m.'))add(ymd_(m[1],m[2]),'Maagang pagsasara ng NYSE · 1:00 PM ET',NYSE);
+  }
+  return out;
+}
+function readEvents_(now,group) {
+  const today=et_(now,'yyyy-MM-dd');
+  const start=et_(now,'HH:mm')>='18:00'?plusDays_(today,1):today;
+  const days=Array.from({length:6},(_,i)=>plusDays_(start,i)).filter(x=>![0,6].includes(new Date(x+'T12:00:00Z').getUTCDay()));
+  const events=[];
+  if(group!=='earnings') {
+    const sources=fetchBatch_([BEA,NYSE]);
+    events.push(...calendarFromPages_(sources[0]||'',sources[1]||'',start,plusDays_(start,6)));
+  }
+  if(group==='official') return events;
+  const raw=fetchBatch_(days.map(x=>'https://api.nasdaq.com/api/calendar/earnings?date='+x));
+  const tracked=new Set('NVDA AMD AVGO AAPL MSFT AMZN GOOGL META TSLA ORCL CRM ADBE COST WMT TGT HD LOW JPM PEP KO NFLX INTC MU QCOM ASML TSM DELL HPE HPQ ADI WDAY ADSK ZM DE BBY DLTR'.split(' ').concat(MARKETDESK.symbols));
+  days.forEach((date,i)=>{try{const rows=JSON.parse(raw[i])?.data?.rows;if(!Array.isArray(rows))return;
+    const names=[...new Set(rows.map(x=>String(x.symbol||'').toUpperCase()).filter(x=>tracked.has(x)))];
+    if(names.length)events.push({date,label:'Nakatakdang ulat sa kita: '+names.slice(0,5).join(', '),symbols:names,url:NASDAQ});
+  }catch(e){/* no calendar for this date */}});
+  return [...new Map(events.map(x=>[x.date+'|'+x.label,x])).values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,9);
+}
+
+const CALENDAR_GROUPS=[{group:'official',key:'marketCalendarOfficial',label:'mga kalendaryo ng BEA at NYSE'},{group:'earnings',key:'marketCalendarEarnings',label:'earnings calendar ng Nasdaq'}];
+
+function cachedCalendar_(now) {
+  if(typeof PropertiesService==='undefined')return [];
+  const props=PropertiesService.getScriptProperties();
+  const today=et_(now,'yyyy-MM-dd');
+  const end=plusDays_(today,7);
+  const out=[];
+  for(const part of CALENDAR_GROUPS){
+    try{
+      const snap=JSON.parse(props.getProperty(part.key)||'null');
+      const age=+now-(snap?.at??NaN);
+      if(!(age>=0&&age<=60*3600000)||!Array.isArray(snap.events))continue;
+      out.push(...snap.events.filter(e=>e.date>=today&&e.date<=end&&cleanLink_(e.url)));
+    }catch(e){console.warn('Hindi mabasa ang nakaimbak na '+part.label);}
+  }
+  return [...new Map(out.map(x=>[x.date+'|'+x.label,x])).values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,9);
+}
+
+function refreshBriefingCalendar() {
+  const now=new Date();
+  const props=PropertiesService.getScriptProperties();
+  for(const part of CALENDAR_GROUPS){
+    try{
+      const events=timed_(part.label,()=>readEvents_(now,part.group));
+      if(events.length){
+        props.setProperty(part.key,JSON.stringify({at:+now,events}));
+        console.log('Naka-save: '+events.length+' na tala mula sa '+part.label+'.');
+      } else console.log('Walang bagong tala mula sa '+part.label+'; hindi pinalitan ang lumang kopya.');
+    }catch(e){/* Already logged; another group may still work. */}
+  }
+}
+
+function studyIdeas_(quotes,events,now) {
+  const benchmark = quotes.find(q=>q.symbol==='VTI');
+  const session = quotes.filter(q=>q.symbol.startsWith('^')||q.kind==='core'||['VTI','QQQM'].includes(q.symbol))
+    .reduce((d,q)=>q.date>d?q.date:d,'');
+  if(!session) return [];
+  const today = typeof Utilities === 'undefined' ? now.toISOString().slice(0,10) : et_(now,'yyyy-MM-dd');
+  const before=plusDays_(today,5);
+  const etfBase=benchmark?.date===session&&Number.isFinite(benchmark.pct)?benchmark.pct:null;
+  const dayRows=quotes.filter(q=>q.date===session&&Number.isFinite(q.pct)&&Number.isFinite(q.close)&&q.close>0);
+  const etf=dayRows.filter(q=>q.kind==='etf').map(q=>({...q,gap:etfBase===null?null:q.pct-etfBase}))
+    .filter(q=>q.gap===null?Math.abs(q.pct)>=2.5:Math.abs(q.gap)>=1.25)
+    .sort((a,b)=>Math.abs(b.gap??b.pct)-Math.abs(a.gap??a.pct))[0];
+  const stock=dayRows.filter(q=>q.kind==='stock').map(q=>({...q,earnings:events.find(e=>e.date>=today&&e.date<=before&&e.symbols?.includes(q.symbol))}))
+    .filter(q=>q.earnings||Math.abs(q.pct)>=2.5)
+    .sort((a,b)=>Number(!!b.earnings)-Number(!!a.earnings)||(a.earnings?.date||'').localeCompare(b.earnings?.date||'')||Math.abs(b.pct)-Math.abs(a.pct))[0];
+  return [etf,stock].filter(Boolean);
+}
+
+function buildDigest_(news, now, isTest) {
+  const seen = new Set();
+  const translate = rows => rows.map(x => ({...x, salin:tagalogTitle_(x.title)}));
+  const market = translate(select_(news.market.filter(x=>!/\b(to buy right now|stock to buy|makes this .+ a buy|buy with \$|best stocks to buy)\b/i.test(x.title)), now, 3, seen));
+  const watch = translate(select_(news.watch, now, 1, seen));
+  const quotes = news.quotes || [];
+  const index = quotes.filter(q=>q.symbol.startsWith('^'));
+  const holdings = quotes.filter(q=>q.kind==='core');
+  const watchTitle = 'Portfolio watchlist' + (MARKETDESK.symbols.length ? ' — ' + MARKETDESK.symbols.join(', ') : '');
+  const date = localDate_(now);
+  const subject = BRIEF.name + (isTest ? ' — TEST' : '') + ' — ' + date;
+  const caption = 'Mga presyo sa pagsasara, hindi live. Kasama ang petsa, pinagmulan at orihinal na pamagat. Hindi ito payo sa pamumuhunan.';
+  const noMarket = 'Walang nakuhang bagong balita sa stock market mula sa mga pinagkukunan.';
+  const noWatch = MARKETDESK.symbols.length ? 'Walang bagong balita tungkol sa mga ticker na ito.' : 'Walang open holdings noong ginawa ang code.';
+  const watchLinks = MARKETDESK.symbols.map(s=>[s,'https://finance.yahoo.com/quote/'+encodeURIComponent(s)+'/']);
+  const failed = news.failed.length ? 'Mga pinagkunang hindi ma-access: ' + news.failed.join(', ') + '.' : '';
+  const info = x => x.source + ' · ' + petsa_(new Date(x.time)) + ' PHT';
+  const textItems = rows => rows.map(x => '• ' + x.salin + (x.salin !== x.title ? '\n  Orihinal: ' + x.title : '') + '\n  ' + info(x) + '\n  ' + x.link).join('\n\n');
+  const htmlItems = rows => '<ul style="padding-left:20px">' + rows.map(x => '<li style="margin:0 0 14px"><a href="' + html_(x.link) + '">' + html_(x.salin) + '</a>' + (x.salin !== x.title ? '<br><span style="font-size:13px">Orihinal: ' + html_(x.title) + '</span>' : '') + '<br><span style="font-size:13px;color:#495769">' + html_(info(x)) + '</span></li>').join('') + '</ul>';
+  const n = news.nates;
+  const natesTitle = 'Mula sa Facebook: Nates';
+  const natesNote = n ? 'Opinyon ni Nates · sipi mula sa pampublikong post · ' + n.date + ' PHT' : 'Walang bagong pampublikong post na napatunayan para sa edisyong ito.';
+  const natesCaution = 'Pananaw ito ng gumawa ng post, hindi balita o rekomendasyon.';
+  const natesUrl = (n && cleanLink_(n.url)) || BRIEF.natesPage;
+  const natesLinkLabel = natesUrl === BRIEF.natesPage ? 'Pahinang Facebook ni Nates' : 'Orihinal na post ni Nates';
+  const natesText = natesNote + (n ? '\n' + (n.summary ? n.summary+'\n' : '') + '“' + n.text + '”\n' + natesCaution : '') + '\n' + natesLinkLabel + ': ' + natesUrl;
+  const natesHtml = '<h2>From Facebook — ' + natesTitle + '</h2><p>' + html_(natesNote) + '</p>' +
+    (n ? (n.summary?'<p>'+html_(n.summary)+'</p>':'') + '<blockquote>' + html_(n.text) + '</blockquote><p>' + natesCaution + '</p>' : '') +
+    '<p><a href="' + html_(natesUrl) + '">' + natesLinkLabel + '</a></p>';
+  const extraFacebookText = (news.facebook || []).map(({page,post}) =>
+    post ? post.name + ' · Opinyon · ' + post.date + ' PHT\n“' + post.text + '”\n' + post.url
+      : 'Walang nakumpirmang pampublikong post: ' + page).join('\n\n');
+  const extraFacebookHtml = (news.facebook || []).map(({page,post}) => post
+    ? '<h3>' + html_(post.name) + '</h3><p>Opinyon · ' + html_(post.date) + ' PHT</p><blockquote>' + html_(post.text) + '</blockquote><p><a href="' + html_(post.url) + '">Pinagmulan sa Facebook</a></p>'
+    : '<p>Walang nakumpirmang pampublikong post: <a href="' + html_(page) + '">' + html_(page) + '</a></p>').join('');
+  const pct = p => Number.isFinite(p) ? (p>0?'+':'')+p.toFixed(2)+'%' : '—';
+  const cash = q => (q.symbol.startsWith('^')?'':'$') + q.close.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const latest = index.reduce((d,q)=>q.date>d?q.date:d,'');
+  const same = index.filter(q=>q.date===latest&&Number.isFinite(q.pct));
+  const direction = same.length>=2 && same.every(q=>q.pct<0)?'Sabay na bumaba ang mga pangunahing indeks na may datos.':same.length>=2&&same.every(q=>q.pct>0)?'Sabay na umakyat ang mga pangunahing indeks na may datos.':same.length>=2?'Hindi pare-pareho ang galaw ng mga pangunahing indeks.':'';
+  const day = typeof Utilities === 'undefined' ? now.getUTCDay() : new Date(et_(now,'yyyy-MM-dd')+'T12:00:00Z').getUTCDay();
+  const weekend = day===0||day===6;
+  const holiday = (news.events||[]).some(x=>x.date===(typeof Utilities==='undefined'?'':et_(now,'yyyy-MM-dd'))&&x.label.startsWith('Sarado ang NYSE'));
+  const focus = market[0] ? (/\b(ai|nvidia|chips?|semiconductor|amd|anthropic)\b/i.test(market[0].title) ? 'Nasa sentro ng pangunahing balita ang AI o chip stocks.' : /\b(fed|inflation|pce|cpi|rates?|treasury|yield|gdp)\b/i.test(market[0].title) ? 'Nasa sentro ng pangunahing balita ang datos pang-ekonomiya o interest rates.' : 'Tingnan ang mga pangunahing balita sa ibaba para sa konteksto; hindi dapat ituring na sanhi ang kasabay na galaw.') : '';
+  const biggest = same.slice().sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct))[0];
+  const big = [(weekend||holiday)?'Sarado ang regular na U.S. market. Balik-tanaw ito sa huling natapos na sesyon.':'Ang mga numero ay mula sa huling natapos na regular na sesyon.',latest?'Pinakahuling petsang nakuha: '+latest+' (U.S. Eastern time).':'Walang nakumpirmang index close ngayong edisyon.',direction,same.length>=2&&biggest?'Pinakamalaki ang galaw ng '+biggest.name+' ('+pct(biggest.pct)+') sa mga nakalistang indeks.':'',focus,same.length>=2?'Sa susunod na sesyon, tingnan kung tuloy ang galaw sa iba’t ibang indeks o kung iilang sektor lang ang nagtutulak sa pagbabago.':''].filter(Boolean).join(' ');
+  const quoteLine = q => q.name+' | '+q.date+' ET | '+cash(q)+' | '+pct(q.pct)+' | '+q.url;
+  const quoteTable = rows => rows.length?'<table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr style="background:#eaf0f6"><th>Indeks o ETF</th><th>Sesyon (ET)</th><th>Sara</th><th>Galaw</th></tr></thead><tbody>'+rows.map(q=>'<tr><td style="padding:8px"><a href="'+html_(q.url)+'">'+html_(q.name)+'</a></td><td>'+html_(q.date)+'</td><td>'+html_(cash(q))+'</td><td>'+html_(pct(q.pct))+'</td></tr>').join('')+'</tbody></table>':'<p>Walang nakumpirmang presyo mula sa pinagmulan.</p>';
+  const context = title => /\b(ai|nvidia|chips?|semiconductor|amd|anthropic)\b/i.test(title)?'Mabigat ang ilang chip stocks sa tech-heavy indexes. Bantayan kung iilang kumpanya lang ang apektado o kung kasabay ang ibang growth stocks.':/\b(fed|inflation|pce|cpi|rates?|treasury|yield|gdp)\b/i.test(title)?'Nakakaapekto sa valuations ang interest rates. Bantayan kung naiiba ang susunod na datos sa inaasahan at kung tumutugon ang Treasury yields.':/\b(earnings|revenue|guidance|profit)\b/i.test(title)?'Bukod sa naitalang kita, bantayan ang pagtataya ng kumpanya at kung may kaparehong senyales sa mga kakumpitensya.':'Bantayan kung tugma ang balita sa galaw ng mas malawak na market, o kung limitado lang sa isang sektor ang epekto.';
+  const eventList = news.events || [];
+  const ideas=studyIdeas_(quotes,eventList,now);
+  const ideasTitle='Ibang ETF at stocks na puwedeng pag-aralan';
+  const noIdeas='Walang dagdag na ideya na may sapat na datos o malinaw na dahilan sa edisyong ito.';
+  const whyIdea=q=>q.kind==='etf' ? (q.gap===null?'Kapansin-pansing galaw sa huling sesyon. ':'Kumpara sa VTI: '+(q.gap>0?'+':'')+q.gap.toFixed(2)+' percentage points. ')+(IDEA_ETFS[q.symbol]||'Bantayan kung magpapatuloy ang galaw sa susunod na sesyon.') : q.earnings?'May nakatakdang earnings sa '+q.earnings.date+' ET. Bantayan ang ulat at pagtataya ng kumpanya; puwedeng lumaki ang galaw ng presyo.':'Kapansin-pansin ang galaw sa huling sesyon. Bantayan kung may anunsiyo o kung kasabay lang ito ng sektor; hindi awtomatikong bargain ang pagbaba.';
+  const ideasText=ideas.map(q=>quoteLine(q)+'\n'+whyIdea(q)+(q.earnings?' · '+q.earnings.url:'')).join('\n\n')||noIdeas;
+  const ideasHtml='<h3>'+ideasTitle+'</h3>'+(ideas.length?'<ul>'+ideas.map(q=>'<li style="margin-bottom:10px"><a href="'+html_(q.url)+'">'+html_(q.symbol)+'</a> ('+(q.kind==='etf'?'ETF':'stock')+') · '+html_(cash(q))+' · '+html_(pct(q.pct))+' · '+html_(q.date)+' ET<br>'+html_(whyIdea(q))+(q.earnings?' <a href="'+html_(q.earnings.url)+'">Kalendaryo ng earnings</a>':'')+'</li>').join('')+'</ul>':'<p>'+noIdeas+'</p>');
+  const calendarLinks = 'Mga kalendaryo: BEA '+BEA+' | Nasdaq '+NASDAQ+' | NYSE '+NYSE;
+  const eventsText = eventList.map(e=>e.date+' ET — '+e.label+' · '+e.url).join('\n');
+  const eventsHtml = eventList.length?'<ul>'+eventList.map(e=>'<li>'+html_(e.date)+' ET — <a href="'+html_(e.url)+'">'+html_(e.label)+'</a></li>').join('')+'</ul>':'<p>Walang nakumpirmang iskedyul mula sa mga nakuhang datos.</p>';
+  const stories = market.map(x=>({...x,extra:x.summary&&x.summary!==x.title?tagalogTitle_(x.summary):'',why:context(x.title)}));
+  const storiesText = stories.map(x=>textItems([x])+ (x.extra?'\nAyon sa pinagmulan: '+x.extra:'')+'\nBakit mahalaga / dapat bantayan: '+x.why).join('\n\n');
+  const storiesHtml = stories.map(x=>htmlItems([x])+(x.extra?'<p><strong>Ayon sa pinagmulan:</strong> '+html_(x.extra)+'</p>':'')+'<p><strong>Bakit mahalaga / dapat bantayan:</strong> '+html_(x.why)+'</p>').join('');
+  const watchContext = 'Ang mga ticker ay mula sa open share balances sa MarketDesk noong ginawa ang code. Ang mga ideya sa ibaba ay hiwalay sa portfolio.';
+  const body = [subject,caption,'The big picture',big,'Market snapshot',index.map(quoteLine).join('\n')||'Walang nakumpirmang index close.','Top stories',storiesText||noMarket,watchTitle,holdings.map(quoteLine).join('\n')||'Walang nakumpirmang portfolio ticker close.',watchContext,textItems(watch)||noWatch,watchLinks.map(([n,u])=>n+': '+u).join('\n'),ideasTitle,ideasText,'From Facebook — '+natesTitle,natesText,extraFacebookText,'Abangan',eventsText||'Walang nakumpirmang iskedyul mula sa mga nakuhang datos.',calendarLinks,failed].filter(Boolean).join('\n\n');
+  const htmlBody = '<div lang="fil" style="max-width:640px;margin:auto;color:#182a3e;font:16px/1.55 Arial,sans-serif">' +
+    '<div style="background:#10243a;color:white;border-radius:12px;padding:22px"><h1 style="font-size:26px;margin:0">' + html_(BRIEF.name) + '</h1><p style="margin:6px 0 0">' + html_((isTest ? 'PAGSUBOK · ' : '') + petsa_(now) + ' · Oras sa Pilipinas') + '</p></div>' +
+    '<p>' + html_(caption) + '</p><h2>The big picture</h2><p>'+html_(big)+'</p><h2>Market snapshot</h2>'+quoteTable(index)+
+    '<h2>Top stories — Mga balita sa stock market ng U.S.</h2>'+(storiesHtml||'<p>'+html_(noMarket)+'</p>')+
+    '<h2>'+html_(watchTitle)+'</h2>'+quoteTable(holdings)+'<p>'+html_(watchContext)+'</p>'+(watch.length?htmlItems(watch):'<p>'+html_(noWatch)+'</p>')+
+    '<p>Tingnan ang presyo: '+watchLinks.map(([n,u])=>'<a href="'+u+'">'+n+'</a>').join(' · ')+'</p>'+ideasHtml+natesHtml+extraFacebookHtml+
+    '<h2>Abangan</h2>'+eventsHtml+'<p>Mga kalendaryo: <a href="'+BEA+'">BEA</a> · <a href="'+NASDAQ+'">Nasdaq</a> · <a href="'+NYSE+'">NYSE</a></p>'+
+    (failed ? '<p>' + html_(failed) + '</p>' : '') + '</div>';
+  return {to:BRIEF.recipient, subject, body, htmlBody, name:BRIEF.name};
+}
+
+function readFeeds_(now, lastNatesKey, properties) {
+  const news = {market:[], watch:[], failed:[], nates:null};
+  const topical = /\b(wall street|stock|stocks|equity|equities|s&p|nasdaq|dow|fed|pce|inflation|earnings|treasur(?:y|ies))\b/i;
+  for (const feed of BRIEF.feeds) {
+    try {
+      const reply = timed_('balita mula sa '+feed.name,()=>UrlFetchApp.fetch(feed.url, {muteHttpExceptions:true, followRedirects:true}));
+      if (reply.getResponseCode() !== 200) throw new Error('HTTP ' + reply.getResponseCode());
+      const channel = XmlService.parse(reply.getContentText()).getRootElement().getChild('channel');
+      if (!channel) throw new Error('Invalid RSS channel');
+      for (const item of channel.getChildren('item')) {
+        const sourceElement = item.getChild('source');
+        const source = sourceElement ? (sourceElement.getText().trim() || feed.name) : feed.name;
+        const rawTitle = (item.getChildText('title') || '').trim();
+        const suffix = ' - ' + source;
+        const title = rawTitle.endsWith(suffix) ? rawTitle.slice(0,-suffix.length) : rawTitle;
+        if (feed.group === 'market' && !topical.test(title)) continue;
+        const details = readable_(item.getChildText('description'));
+        const summary = !sourceElement && details.length>=50 && details.length<=450 && !/https?:\/\//i.test(details) ? details : '';
+        news[feed.group].push({title, link:item.getChildText('link'), time:Date.parse(item.getChildText('pubDate')), source,summary});
+      }
+    } catch (e) {
+      news.failed.push(feed.name);
+      console.warn(feed.name + ': ' + String(e.message || e));
+    }
+  }
+  if (now) {
+    news.quotes=timed_('closing prices sa Yahoo Finance',()=>readQuotes_(now));
+    news.events=timed_('nakaimbak na kalendaryo (walang live request)',()=>cachedCalendar_(now));
+    news.nates=timed_('pampublikong Facebook page ni Nates',()=>readFacebookPage_(BRIEF.natesPage,now,lastNatesKey));
+    news.facebook=MARKETDESK.facebookPages.filter(page=>page!==BRIEF.natesPage).map(page=>({
+      page, post:readFacebookPage_(page,now,properties?.getProperty('marketDeskFacebookLast:' + page))
+    }));
+  }
+  return news;
+}
+
+function timed_(stage,work) {
+  const started=Date.now();
+  console.log('Nagsisimula: '+stage);
+  try {
+    const result=work();
+    console.log('Tapos: '+stage+' ('+((Date.now()-started)/1000).toFixed(2)+' s)');
+    return result;
+  } catch(e) {
+    console.warn('Nabigo: '+stage+' — '+String(e.message||e));
+    throw e;
+  }
+}
+
+function testEmailConnection() {
+  timed_('pagpapadala sa Gmail (walang market data)',()=>MailApp.sendEmail({
+    to:BRIEF.recipient,
+    subject:BRIEF.name+' — TEST Gmail — '+localDate_(new Date()),
+    body:'Pagsubok ito sa pagpapadala mula sa Google Apps Script. Walang kinuhang market data at walang binago sa daily schedule.',
+    name:BRIEF.name
+  }));
+}
+
+function sendTestEmail() {
+  const now = new Date();
+  const news=timed_('pagkuha ng datos',()=>readFeeds_(now,''));
+  const email=timed_('pagsasalin at pagbuo ng briefing',()=>buildDigest_(news,now,true));
+  timed_('pagpapadala sa Gmail',()=>MailApp.sendEmail(email));
+  console.log('Tingnan ang Gmail para sa test email.');
+}
+
+function sendScheduledBriefing_(edition) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date();
+    const today = localDate_(now);
+    const properties = PropertiesService.getScriptProperties();
+    const sentKey = 'marketDigestLastSentManilaDate:' + edition;
+    if (properties.getProperty(sentKey) === today) return;
+    const news = timed_('pagkuha ng datos',()=>readFeeds_(now,properties.getProperty('marketDigestLastNatesPostKey'),properties));
+    const email = timed_('pagsasalin at pagbuo ng briefing',()=>buildDigest_(news,now,false));
+    timed_('pagpapadala sa Gmail',()=>MailApp.sendEmail(BRIEF.dailyCc ? {...email,cc:BRIEF.dailyCc} : email));
+    properties.setProperty(sentKey, today);
+    if (news.nates) properties.setProperty('marketDigestLastNatesPostKey',news.nates.key);
+    for (const {page,post} of news.facebook || []) if (post) properties.setProperty('marketDeskFacebookLast:' + page, post.key);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const NEWS_ALERT = Object.freeze({
+  checkEveryMinutes: 15,       // Apps Script checks news at this interval.
+  minimumScore: 6,             // Raise to 7 if you want fewer alerts.
+  urgentScore: 10,             // Urgent alerts may bypass the cooldown.
+  cooldownMinutes: 30,         // Normal alerts are grouped during this period.
+  maxEmailsPerManilaDay: 6,    // Safety limit against a noisy news day.
+  maxStoriesPerEmail: 3,
+  newestStoryMinutes: 90,
+  rememberedStoryKeys: 180
+});
+
+function alertKey_(story) {
+  return cleanLink_(story.link) || String(story.title || '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function alertScore_(story) {
+  const t = (String(story.title || '') + ' ' + String(story.summary || '')).toLowerCase();
+  let score = 0;
+  const add = (points, pattern) => { if (pattern.test(t)) score += points; };
+
+  // Market-moving emergencies and unusually sharp moves.
+  add(8, /\b(emergency|bank run|bank failure|bank collapse|trading halt|market crash|financial crisis)\b/);
+  add(7, /\b(war|invasion|martial law|state of emergency|missile attack)\b/);
+  add(6, /\b(s&p 500|nasdaq|dow)\b.{0,55}\b(plunge[ds]?|crash(?:es|ed)?|tumble[ds]?|sell-?off|rout)\b/);
+
+  // U.S. economic releases and Federal Reserve actions.
+  add(5, /\b(federal reserve|\bfed\b).{0,70}\b(rate|cuts?|raises?|holds?|decision|emergency|meeting)\b/);
+  add(5, /\b(cpi|consumer price index|pce inflation|nonfarm payrolls|jobs report|unemployment rate|gdp)\b/);
+  add(4, /\b(recession|debt ceiling|government shutdown|treasury yield|tariffs?)\b/);
+
+  // Big earnings/guidance only for companies relevant to the existing watchlist.
+  add(4, /\b(nvidia|nvda|amd|apple|aapl|microsoft|msft|amazon|amzn|alphabet|google|meta|broadcom|avgo|tesla|tsla)\b.{0,80}\b(earnings|revenue|guidance|forecast|outlook|profit)\b/);
+  add(3, /\b(earnings|guidance|forecast|outlook)\b.{0,80}\b(nvidia|nvda|amd|apple|aapl|microsoft|msft|amazon|amzn|alphabet|google|meta|broadcom|avgo|tesla|tsla)\b/);
+
+  // Prefer established sources when the RSS item declares one.
+  if (/reuters|associated press|ap news|cnbc|wall street journal|financial times|bloomberg/i.test(String(story.source || ''))) score += 1;
+  return score;
+}
+
+function importantFreshStories_(news, now, sentKeys) {
+  return (news.market || []).map(story => ({...story, score: alertScore_(story)}))
+    .filter(story => {
+      const age = +now - story.time;
+      const key = alertKey_(story);
+      return key && !sentKeys.has(key) && Number.isFinite(age) && age >= 0 &&
+        age <= NEWS_ALERT.newestStoryMinutes * 60000 && story.score >= NEWS_ALERT.minimumScore;
+    })
+    .sort((a, b) => b.score - a.score || b.time - a.time)
+    .slice(0, NEWS_ALERT.maxStoriesPerEmail);
+}
+
+function newsAlertEmail_(stories, now) {
+  const urgent = stories.some(s => s.score >= NEWS_ALERT.urgentScore);
+  const label = urgent ? 'URGENT' : 'Mahalagang balita';
+  const subject = label + ' — US Market Alert — ' + localDate_(now);
+  const rows = stories.map(s => {
+    const date = Utilities.formatDate(new Date(s.time), BRIEF.zone, 'MMM d, h:mm a') + ' PHT';
+    return '• ' + s.title + '\n  Pinagmulan: ' + (s.source || 'News source') + ' · ' + date +
+      '\n  Bakit alert: importance score ' + s.score + '/?\n  ' + cleanLink_(s.link);
+  }).join('\n\n');
+  const htmlRows = stories.map(s => '<li style="margin:0 0 16px"><a href="' + html_(cleanLink_(s.link)) + '">' + html_(s.title) +
+    '</a><br><span style="color:#52606d;font-size:13px">' + html_(s.source || 'News source') +
+    ' · score ' + s.score + '</span></li>').join('');
+  return {
+    to: BRIEF.recipient,
+    subject,
+    body: label + '\n\n' + rows + '\n\nAwtomatikong alert ito batay sa bagong headline; hindi ito payo sa pamumuhunan.',
+    htmlBody: '<div style="max-width:640px;font:16px/1.5 Arial,sans-serif;color:#182a3e"><h2>' + html_(label) +
+      '</h2><p>May bagong balitang maaaring makaapekto sa U.S. market o sa iyong watchlist.</p><ul>' + htmlRows +
+      '</ul><p style="font-size:13px;color:#52606d">Awtomatikong alert ito batay sa bagong headline; hindi ito payo sa pamumuhunan.</p></div>',
+    name: BRIEF.name
+  };
+}
+
+function checkImportantNews() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return; // Prevent duplicate alerts from overlapping checks.
+  try {
+    const now = new Date();
+    const props = PropertiesService.getScriptProperties();
+    const today = localDate_(now);
+    const countKey = 'newsAlertCount:' + today;
+    const count = Number(props.getProperty(countKey) || 0);
+    if (count >= NEWS_ALERT.maxEmailsPerManilaDay) return;
+
+    const lastSentAt = Number(props.getProperty('newsAlertLastSentAt') || 0);
+    const remembered = JSON.parse(props.getProperty('newsAlertSentKeys') || '[]');
+    const sentKeys = new Set(Array.isArray(remembered) ? remembered : []);
+    const news = timed_('pagsuri ng bagong balita', () => readFeeds_(null, ''));
+    const stories = importantFreshStories_(news, now, sentKeys);
+    if (!stories.length) return;
+
+    const urgent = stories.some(s => s.score >= NEWS_ALERT.urgentScore);
+    if (!urgent && +now - lastSentAt < NEWS_ALERT.cooldownMinutes * 60000) return;
+
+    timed_('pagpapadala ng news alert', () => MailApp.sendEmail(newsAlertEmail_(stories, now)));
+    stories.forEach(s => sentKeys.add(alertKey_(s)));
+    props.setProperty('newsAlertSentKeys', JSON.stringify([...sentKeys].slice(-NEWS_ALERT.rememberedStoryKeys)));
+    props.setProperty('newsAlertLastSentAt', String(+now));
+    props.setProperty(countKey, String(count + 1));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function sendNewsAlertTest() {
+  const now = new Date();
+  const sample = {title:'TEST: Federal Reserve rate decision may move U.S. markets', source:'Test only', link:'https://www.federalreserve.gov/', time:+now, summary:''};
+  MailApp.sendEmail(newsAlertEmail_([{...sample, score:10}], now));
+}
+// Run once after pasting new settings. Replace only this briefing's triggers.
+function installMarketDeskTriggers() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const owned = ['sendDailyBriefing', 'sendEveningBriefing', 'refreshBriefingCalendar', 'checkImportantNews'];
+    const previous = ScriptApp.getProjectTriggers().filter(t => {
+      const name = t.getHandlerFunction();
+      return owned.includes(name) || /^marketDeskBrief_\d{4}$/.test(name);
+    });
+    const active = [];
+    const daily = (name, hour, minute) => ScriptApp.newTrigger(name).timeBased()
+      .inTimezone(BRIEF.zone).atHour(hour).nearMinute(minute).everyDays(1).create();
+    try {
+      active.push(daily('refreshBriefingCalendar', 6, 15));
+      for (const schedule of MARKETDESK.schedules) active.push(daily(schedule.handler, schedule.hour, schedule.minute));
+      if (MARKETDESK.newsAlerts) active.push(ScriptApp.newTrigger('checkImportantNews').timeBased().everyMinutes(NEWS_ALERT.checkEveryMinutes).create());
+    } catch (error) {
+      active.forEach(t => ScriptApp.deleteTrigger(t));
+      throw error;
+    }
+    previous.forEach(t => ScriptApp.deleteTrigger(t));
+    console.log('MarketDesk installed: ' + MARKETDESK.schedules.map(s=>s.time).join(', ') + ' ' + BRIEF.zone);
+  } finally { lock.releaseLock(); }
+}

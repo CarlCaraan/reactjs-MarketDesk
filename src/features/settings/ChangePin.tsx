@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { AuthError, changePin } from '../auth/api'
-import styles from './Workspace.module.css'
+import styles from '../workspace/Workspace.module.css'
 
 export function ChangePin({ onChanged, onSessionExpired }: { onChanged: () => void; onSessionExpired: () => void }) {
   const [busy, setBusy] = useState(false)

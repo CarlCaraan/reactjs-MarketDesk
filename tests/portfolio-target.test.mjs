@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseTarget, targetProgress, parseUsdPhpRate } from '../src/features/workspace/portfolioTarget.ts'
+import { parseTarget, targetProgress, parseUsdPhpRate } from '../src/features/portfolio/target/portfolioTarget.ts'
 
 test('accepts formatted PHP or USD amounts but rejects invalid or out-of-range targets', () => {
   assert.equal(parseTarget('1,000,000'), 1000000)

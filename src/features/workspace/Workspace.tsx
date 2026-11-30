@@ -3,15 +3,12 @@ import { version } from '../../../package.json'
 import pikachu from '../../assets/pikachu-pixel.svg'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { MarketPhaseBadge } from '../market/MarketPhaseBadge'
-import { TradePreview } from './TradePreview'
-import { ChangePin } from './ChangePin'
-import { PortfolioTargetCard } from './PortfolioTargetCard'
-import { Deposits } from './Deposits'
+import { MarketEmailer } from '../market-emailer/MarketEmailer'
+import { ChangePin } from '../settings/ChangePin'
+import { Overview } from '../overview/Overview'
+import { PortfolioPage } from '../portfolio/PortfolioPage'
+import type { Snapshot } from '../portfolio/PortfolioData'
 import { WorkspaceFooter } from './WorkspaceFooter'
-import type { Preview } from './TradePreview'
-import { CashHistory, Holdings, Transactions } from './PortfolioData'
-import { money } from './money'
-import type { Snapshot } from './PortfolioData'
 import styles from './Workspace.module.css'
 
 const pages = {
@@ -20,108 +17,22 @@ const pages = {
   news: { title: 'Watchlist & News', subtitle: 'Follow the companies you own or are watching.' },
   research: { title: 'AI Research', subtitle: 'Review evidence and risks. No orders are placed.' },
   goals: { title: 'Learning Goals', subtitle: 'Set learning goals and track your progress.' },
-  briefing: { title: 'Morning Brief', subtitle: 'Read your latest saved U.S. market digest.' },
+  emailer: { title: 'Market Emailer', subtitle: 'Build a portfolio-based digest and schedule it in Google Apps Script.' },
   settings: { title: 'Settings', subtitle: 'Manage your workspace session and appearance.' },
   more: { title: 'More', subtitle: 'Open another workspace section.' },
 } as const
 
 type View = keyof typeof pages
 const primary = ['overview', 'portfolio', 'news', 'research'] as const
-const secondary = ['goals', 'briefing', 'settings'] as const
+const secondary = ['goals', 'emailer', 'settings'] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
 const emptyStates = {
   news: ['No watchlist or headlines yet', 'This is where saved symbols, filings, and source links will appear.'],
   research: ['Research is not connected yet', 'This is where sourced AI reviews and risk notes will appear.'],
   goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
-  briefing: ['No briefing yet', 'Saved market summaries and their source timestamps will appear here.'],
 } as const
 
 type Props = { name: string; signingOut: boolean; signOutError: string; onSignOut: () => void; onSessionExpired: () => void; onPinChanged: () => void }
-
-function ReportFolder({ onSessionExpired, onImported }: { onSessionExpired: () => void; onImported: () => void }) {
-  const [opening, setOpening] = useState(false)
-  const [scanning, setScanning] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const busy = opening || scanning || saving
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const [message, setMessage] = useState('')
-  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-
-  async function openFolder() {
-    setOpening(true)
-    setMessage('')
-    try {
-      const response = await fetch('/api/v1/reports/open-folder', { method: 'POST', credentials: 'same-origin' })
-      if (response.status === 401) return onSessionExpired()
-      setMessage(response.status === 204 ? 'File Explorer requested. Paste your PDF reports there.' :
-        response.status === 403 || response.status === 501 ? 'Available only on your local Windows PC.' :
-          'Could not open the folder. Check that FastAPI is running and try again.')
-    } catch {
-      setMessage('Could not open the folder. Check that FastAPI is running and try again.')
-    } finally {
-      setOpening(false)
-    }
-  }
-
-  // Basahin muna ang reports para ma-review ang rows; wala pang nase-save.
-  async function scan() {
-    setScanning(true)
-    setPreview(null)
-    setMessage('')
-    try {
-      const response = await fetch('/api/v1/reports/preview', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
-      if (response.status === 401) return onSessionExpired()
-      if (!response.ok) throw new Error('Scan failed')
-      setPreview(await response.json() as Preview)
-      setMessage('Scan complete. Review the results below.')
-    } catch {
-      setMessage('Could not scan reports. Check that the local API is running and try again.')
-    } finally {
-      setScanning(false)
-    }
-  }
-
-  // Backend ang muling nagva-validate at nagsa-save; i-reload ang totals pagkatapos.
-  async function save() {
-    setSaving(true)
-    setMessage('')
-    try {
-      const response = await fetch('/api/v1/reports/import', { method: 'POST', credentials: 'same-origin' })
-      if (response.status === 401) return onSessionExpired()
-      if (!response.ok) throw new Error('Import failed')
-      const result = await response.json() as { saved: number; already_saved: number; not_ready: number; report_warnings: number }
-      setMessage(`${result.saved} saved · ${result.already_saved} already saved · ${result.not_ready} flagged rows skipped · ${result.report_warnings} report warnings.`)
-      setPreview(null)
-      onImported()
-    } catch {
-      setMessage('Import unavailable. Check that FastAPI is running and the portfolio database migration has been applied.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return <>
-  <section className={styles.panel} aria-labelledby="reports-heading">
-    <h2 id="reports-heading">Gotrade PDF reports</h2>
-    <p>Copy your Gotrade PDFs into the private folder, then scan to preview trades.</p>
-    <div className={styles.reportActions}>
-      <button className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void openFolder()}>
-        {opening ? 'Opening…' : 'Open reports folder'}
-      </button>
-      <button className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void scan()}>
-        {scanning ? 'Scanning…' : 'Scan reports'}
-      </button>
-      {preview?.reports.some(report => report.trades.some(trade => trade.status === 'ready')) &&
-        <button className={styles.action} type="button" disabled={busy} onClick={() => void save()}>
-          {saving ? 'Saving…' : 'Import ready trades'}
-        </button>}
-    </div>
-    {preview && <p className={styles.small}>Import re-scans the current folder and saves only validated trades.</p>}
-    <p role="status">{message || (isLocal ? '' : 'Open MarketDesk on your local Windows PC to use this button.')}</p>
-  </section>
-  {preview && <TradePreview preview={preview} />}
-  </>
-}
 
 const visibilityKey = 'marketdesk-hide-portfolio-value'
 
@@ -133,37 +44,6 @@ function PortfolioEye({ hidden, onToggle }: { hidden: boolean; onToggle: () => v
         <><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></>}
     </svg>
   </button>
-}
-
-function Overview({ data, hideValue, onPortfolio }: { data: Snapshot; hideValue: boolean; onPortfolio: () => void }) {
-  const metrics = [['Net cash invested', money(data.net_invested), true], ['Broker fees', money(data.fees), true], ['Saved trades', data.trade_count, false]] as const
-  return <>
-    <section className={`${styles.panel} ${styles.metrics}`} aria-label="Portfolio snapshot">
-      {metrics.map(([label, value, moneyMetric]) => <div key={label}>
-        <span className="eyebrow">{label}</span>
-        <strong>{hideValue && moneyMetric ? <span role="img" aria-label={label === 'Net cash invested' ? 'Portfolio value hidden' : 'Broker fees hidden'}>••••</span> : value}</strong>
-      </div>)}
-    </section>
-    <div className={styles.columns}>
-      <section className={styles.panel} aria-labelledby="history-heading">
-        <h2 id="history-heading">Trade cash history</h2>
-        <p className={styles.small}>Cumulative buy cash outflows minus sell proceeds, after fees. Not market value.</p>
-        {hideValue ? <p>Cash amounts hidden.</p> : <CashHistory rows={data.history} />}
-      </section>
-      <section className={styles.panel} aria-labelledby="watch-heading">
-        <h2 id="watch-heading">Share balances</h2>
-        <p className={styles.small}>Based on imported trades only. Market value needs quotes; P&amp;L also needs matched cost basis.</p>
-        <Holdings rows={data.holdings} />
-      </section>
-    </div>
-    <section className={styles.panel} aria-labelledby="recent-heading">
-      <div className={styles.transactions}>
-        <h2 id="recent-heading">Recent transactions</h2>
-        <button type="button" className={styles.action} onClick={onPortfolio}>View portfolio</button>
-      </div>
-      <Transactions trades={data.trades.slice(0, 5)} compact />
-    </section>
-  </>
 }
 
 export function Workspace({ name, signingOut, signOutError, onSignOut, onSessionExpired, onPinChanged }: Props) {
@@ -258,21 +138,9 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
                 {signOutError && <p role="status">{signOutError}</p>}
               </section>
             </div>
-          ) : view === 'portfolio' ? (<>
-            <Deposits hidden={hideValue} onSessionExpired={onSessionExpired}
-              target={<PortfolioTargetCard hideValue={hideValue} investedUsd={portfolio && !portfolioError ? portfolio.net_invested : null} />} />
-            <div className={`${styles.columns} ${styles.reportLayout}`}>
-              {portfolio && !portfolioError ? <section className={styles.panel}>
-                <h2>Saved transactions</h2>
-                <p className={styles.small}>{portfolio.trade_count} saved · USD trade confirmations</p>
-                <Transactions trades={portfolio.trades} />
-              </section> : portfolioStatus}
-              <ReportFolder onSessionExpired={onSessionExpired} onImported={refresh} />
-              {portfolio && !portfolioError && <section className={styles.panel}>
-                <h2>Share balances</h2><p className={styles.small}>Imported buys minus sells; balances depend on report coverage.</p>
-                <Holdings rows={portfolio.holdings} />
-              </section>}
-            </div>
+          ) : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null} portfolioError={Boolean(portfolioError)} /> : view === 'portfolio' ? (<>
+            <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
+              hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh} />
           </>) : (
             <section className={styles.panel}><h2>{emptyStates[view][0]}</h2><p>{emptyStates[view][1]}</p></section>
           )}

@@ -31,7 +31,14 @@ Playwright was used for local browser verification; it is not an application dep
 | --- | --- |
 | [`src/main.tsx`](src/main.tsx) and [`src/style.css`](src/style.css) | Mount the React app and load global theme tokens |
 | [`src/features/landing/`](src/features/landing/) and [`src/features/auth/`](src/features/auth/) | PIN entry, session restore, and same-origin auth requests |
-| [`src/features/workspace/`](src/features/workspace/) | Navigation, portfolio screens, report import, settings, and daily footer |
+| [`src/features/workspace/`](src/features/workspace/) | App shell, navigation, shared panel styles, and daily footer |
+| [`src/features/overview/Overview.tsx`](src/features/overview/Overview.tsx) | Overview metrics and recent trades |
+| [`src/features/portfolio/PortfolioPage.tsx`](src/features/portfolio/PortfolioPage.tsx) | How the Portfolio cards fit together |
+| [`src/features/portfolio/cash-ledger/CashLedger.tsx`](src/features/portfolio/cash-ledger/CashLedger.tsx) | Deposits, withdrawals, saved Gotrade value, and net contributions |
+| [`src/features/portfolio/target/PortfolioTargetCard.tsx`](src/features/portfolio/target/PortfolioTargetCard.tsx) | Target form and progress; calculations in `portfolioTarget.ts` beside it |
+| [`src/features/portfolio/reports/ReportFolder.tsx`](src/features/portfolio/reports/ReportFolder.tsx) | Open PDF folder, scan reports, and import trades |
+| [`src/features/settings/ChangePin.tsx`](src/features/settings/ChangePin.tsx) | Change PIN form |
+| [`src/features/market-emailer/`](src/features/market-emailer/) | Recipients, PHT schedules, and copyable Google Apps Script digest |
 | [`src/features/market/`](src/features/market/) | Calculate and display the scheduled U.S. market phase |
 
 FastAPI verifies the PIN and issues the HttpOnly session cookie. The browser saves the theme, amount visibility, and daily quote in `localStorage`, but not the PIN or session token.
@@ -62,6 +69,12 @@ Optionally enter your current Gotrade account value (including cash), choose PHP
 ### Withdrawals
 
 Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter the date and USD amount of a completed withdrawal; this does not move funds. Opt in with **Apply to Go Trade Current Value?** only if your saved value does not already reflect the withdrawal. Linked edits apply only the difference, and deletion reverses the deduction. Manually replacing the snapshot resets these links; older browser-only links are not imported. The USD comparison uses estimated deposits minus recorded USD withdrawals. If the saved account value is PHP and there are withdrawals, switch to USD to see the comparison.
+
+## Market Emailer
+
+Click **ⓘ** beside **Email settings** to review the briefing sections and saved preferences. Add extra public Facebook Pages in the **+** drawer. These links are stored with the other settings in PostgreSQL and included in generated code alongside Nates. The script includes a short excerpt only when it can verify the public timeline; otherwise it shows the Page link without inventing a post.
+
+Open **Market Emailer** (under **More** on mobile), then use **+** to set the To and CC addresses, daily Philippine-time schedules, and news alert preference. Apply backend migration `sql/008_market_emailer_settings.sql` to save these settings in PostgreSQL. If no shared settings exist, open **+** in the browser with your old settings, review the prefilled values, and click **Save settings**. **Generate code** uses the same open share balances as Overview; it includes ticker symbols only, not share counts or trading amounts. Copy the generated `Code.gs` and follow the modal instructions in your existing Google Apps Script project. Saving settings does not deploy or send email. After changing holdings or settings, generate and paste the new code again, then rerun the installer.
 
 ## Portfolio target
 

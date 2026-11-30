@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import styles from './Workspace.module.css'
-import ui from './Deposits.module.css'
-import plusle from '../../assets/plusle-pixel.png'
-import minun from '../../assets/minun-pixel.png'
+import styles from '../../workspace/Workspace.module.css'
+import ui from './CashLedger.module.css'
+import plusle from '../../../assets/plusle-pixel.png'
+import minun from '../../../assets/minun-pixel.png'
 import { accountComparison, cents, parseAccountValue } from './accountValue'
-import { parseUsdPhpRate } from './portfolioTarget'
-import type { Currency } from './portfolioTarget'
+import { parseUsdPhpRate } from '../target/portfolioTarget'
+import type { Currency } from '../target/portfolioTarget'
 
 type Withdrawal = { id: string; date: string; amount_usd: string; applied: boolean }
 type Deposit = { id: string; date: string; amount_php: string; amount_usd: string; usd_php: string; fx_date: string }
@@ -27,7 +27,7 @@ function readLegacyAccountValue() {
 
 const money = (format: Intl.NumberFormat, amount: bigint) => format.format(Number(amount) / 100)
 
-export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNode; hidden: boolean; onSessionExpired: () => void }) {
+export function CashLedger({ target, hidden, onSessionExpired }: { target: ReactNode; hidden: boolean; onSessionExpired: () => void }) {
   const [rows, setRows] = useState<Deposit[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [withdrawals, setWithdrawals] = useState<Withdrawal[] | null>(null)

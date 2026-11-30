@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAccountValue, accountComparison } from '../src/features/workspace/accountValue.ts'
+import { parseAccountValue, accountComparison } from '../src/features/portfolio/cash-ledger/accountValue.ts'
 
 test('accepts zero and cents but rejects invalid values and currencies', () => {
   assert.deepEqual(parseAccountValue('0', 'PHP'), { amount: '0', currency: 'PHP' })

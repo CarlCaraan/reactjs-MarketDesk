@@ -1,5 +1,5 @@
 import { money } from './money'
-import styles from './Workspace.module.css'
+import styles from '../workspace/Workspace.module.css'
 
 export type Trade = {
   trade_date: string; symbol: string; side: string; currency: string
