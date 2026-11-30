@@ -53,6 +53,16 @@ Run `npm.cmd ci` after cloning or when the lockfile changes. Open `http://localh
 
 **Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually, then click **Scan reports** to review extracted trades. The preview does not save transactions. After applying backend migration `sql/002_portfolio.sql`, click **Import ready trades**. Saved transactions and share balances load from PostgreSQL. Overview shows trade cash history, fees, and recent transactions (not live market value or P&L).
 
+## Your deposits
+
+In **Portfolio → Add deposit**, enter the date and PHP amount. The API stores both amounts, the USD/PHP rate, and the reference date in PostgreSQL. It uses the latest Frankfurter reference rate on or before the deposit date (within seven days); amount-only edits preserve the stored rate. If rate lookup fails, no write is made. The USD figure is an estimate, not the broker's actual USD credit.
+
+Optionally enter your current Gotrade account value (including cash), choose PHP or USD, and click **Save value**. The amount and currency are saved in this browser; clearing the amount and saving removes them. The comparison uses deposits in the selected currency. The alternate-currency display uses the latest available dated Frankfurter reference rate. The comparison assumes all deposits are recorded and no withdrawals were made; it is not trading P&L or a live valuation. Apply backend migration `sql/004_deposits.sql` to enable this feature.
+
+### Withdrawals
+
+Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter the date and USD amount of a completed withdrawal; this does not move funds. Withdrawals can be edited or deleted. After backend migration `sql/005_withdrawals.sql`, the USD comparison uses estimated deposits minus recorded USD withdrawals. If the saved account value is PHP and there are withdrawals, switch to USD to see the comparison.
+
 ## Portfolio target
 
 Set a target in PHP or USD in the Portfolio tab. The target stays in this browser; trade totals still come from PostgreSQL. Progress uses net cash invested from imported trades, not market value or profit. PHP targets use a dated [Frankfurter USD/PHP reference rate](https://frankfurter.dev/) to show an estimated USD shortfall. The FX request sends no target or trade data. If the rate is unavailable, the card shows the saved goal without estimating a shortfall.

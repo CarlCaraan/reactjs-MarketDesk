@@ -6,6 +6,7 @@ import { MarketPhaseBadge } from '../market/MarketPhaseBadge'
 import { TradePreview } from './TradePreview'
 import { ChangePin } from './ChangePin'
 import { PortfolioTargetCard } from './PortfolioTargetCard'
+import { Deposits } from './Deposits'
 import { WorkspaceFooter } from './WorkspaceFooter'
 import type { Preview } from './TradePreview'
 import { CashHistory, Holdings, Transactions } from './PortfolioData'
@@ -258,7 +259,8 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
               </section>
             </div>
           ) : view === 'portfolio' ? (<>
-            <PortfolioTargetCard hideValue={hideValue} investedUsd={portfolio && !portfolioError ? portfolio.net_invested : null} />
+            <Deposits hidden={hideValue} onSessionExpired={onSessionExpired}
+              target={<PortfolioTargetCard hideValue={hideValue} investedUsd={portfolio && !portfolioError ? portfolio.net_invested : null} />} />
             <div className={`${styles.columns} ${styles.reportLayout}`}>
               {portfolio && !portfolioError ? <section className={styles.panel}>
                 <h2>Saved transactions</h2>

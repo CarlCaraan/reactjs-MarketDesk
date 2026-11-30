@@ -97,8 +97,9 @@
 .bottom { display: none; }
 
 .sprite {
-  position: absolute;
-  inset: auto clamp(1rem, 5vw, 4rem) clamp(1rem, 6vh, 4rem) auto;
+  /* Anchor to the viewport while keeping the sprite aligned with the centered workspace. */
+  position: fixed;
+  inset: auto calc(max(0px, (100% - 75rem) / 2) + clamp(1rem, 5vw, 4rem)) clamp(1rem, 6vh, 4rem) auto;
   z-index: -1;
   width: clamp(5rem, 12vw, 9rem);
   opacity: var(--sprite-opacity);
