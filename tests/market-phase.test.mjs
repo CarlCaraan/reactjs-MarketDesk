@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getMarketPhase } from '../src/features/market/marketPhase.ts'
+import { getMarketPhase, getNextRegularOpen } from '../src/features/market/marketPhase.ts'
+
+test('next regular open accounts for ET daylight saving, weekends, holidays and coverage', () => {
+  for (const [now, expected] of [
+    ['2026-11-30T14:29:59Z', '2026-11-30T14:30:00Z'],
+    ['2026-11-30T14:30:00Z', '2026-12-01T14:30:00Z'],
+    ['2026-03-06T22:00:00Z', '2026-03-09T13:30:00Z'],
+    ['2026-11-25T22:00:00Z', '2026-11-27T14:30:00Z'],
+  ]) assert.equal(getNextRegularOpen(new Date(now)), Date.parse(expected))
+  assert.equal(getNextRegularOpen(new Date('2028-12-30T12:00:00Z')), null)
+})
 
 const cases = [
   ['2026-11-30T00:59:59Z', 'closed', 'Sunday before 8 PM ET'],

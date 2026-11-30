@@ -17,6 +17,25 @@ const holidays = new Set([
 const blackFriday = new Set(['2026-11-27', '2027-11-26', '2028-11-24'])
 const otherEarlyCloses = new Set(['2026-12-24', '2028-07-03'])
 
+// Resolve 9:30 ET using New York's clock, including daylight saving time.
+export function getNextRegularOpen(now: Date): number | null {
+  const parts = Object.fromEntries(easternClock.formatToParts(now).map(({type, value}) => [type, value]))
+  for (let offset = 0; offset < 7; offset++) {
+    const day = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day + offset))
+    const year = day.getUTCFullYear()
+    const date = day.toISOString().slice(0, 10)
+    if (year < 2026 || year > 2028) return null
+    if ([0, 6].includes(day.getUTCDay()) || holidays.has(date)) continue
+    for (const hour of [13, 14]) {
+      const candidate = new Date(day.getTime())
+      candidate.setUTCHours(hour, 30)
+      if (+candidate <= +now) continue
+      if (easternClock.formatToParts(candidate).some(part => part.type === 'hour' && part.value === '09')) return +candidate
+    }
+  }
+  return null
+}
+
 export function getMarketPhase(now: Date): MarketPhase {
   const parts = Object.fromEntries(easternClock.formatToParts(now).map(({ type, value }) => [type, value]))
   const minutes = Number(parts.hour) * 60 + Number(parts.minute)

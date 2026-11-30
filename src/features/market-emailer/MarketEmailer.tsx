@@ -116,36 +116,43 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
         <span aria-hidden="true">+</span>
       </button>
     </div>
-    <section className={shared.panel} aria-labelledby="emailer-config">
+    <section className={`${shared.panel} ${styles.settingsCard}`} aria-labelledby="emailer-config">
       <div className={styles.header}>
         <div className={styles.title}><h2 id="emailer-config">Email settings</h2>
           <button type="button" className={styles.info} aria-label="Email content and preferences" title="Email content and preferences" onClick={() => scope.current?.showModal()}><span aria-hidden="true">ⓘ</span></button>
         </div>
         <button type="button" className={`${shared.action} ${styles.inline}`} disabled={loadState !== 'ready'} onClick={openEditor}>+ Email settings</button>
       </div>
-      {loadState === 'loading' ? <p role="status">Loading shared email settings…</p> : loadState === 'error' ? <>
-        <p role="alert">Could not load shared email settings. Check the API and migration 008.</p>
-        <button type="button" className={shared.action} onClick={() => { setLoadState('loading'); setLoadAttempt(n => n + 1) }}>Retry settings</button>
-      </> : <>
-        {!saved && (legacy.to ? <p>Previous browser settings found. Click <strong>+</strong> to review and save them to MarketDesk.</p> : <p>Use <strong>+</strong> to set the main recipient, optional CCs, and daily send times.</p>)}
-        <dl className={styles.summary}>
-          {saved && <>
-            <dt>To</dt><dd>{saved.to}</dd>
-            <dt>CC</dt><dd>{saved.cc.join(', ') || 'None'}</dd>
-            <dt>Daily schedules (PHT)</dt><dd>{saved.schedules.join(' · ')}</dd>
-            <dt>Important-news alerts</dt><dd>{saved.alerts ? 'On · To only' : 'Off'}</dd>
+      <div className={styles.settingsLayout}>
+        <div className={styles.settingsDetails}>
+          {loadState === 'loading' ? <p role="status">Loading shared email settings…</p> : loadState === 'error' ? <>
+            <p role="alert">Could not load shared email settings. Check the API and migration 008.</p>
+            <button type="button" className={shared.action} onClick={() => { setLoadState('loading'); setLoadAttempt(n => n + 1) }}>Retry settings</button>
+          </> : <>
+            {!saved && (legacy.to ? <p>Previous browser settings found. Click <strong>+</strong> to review and save them to MarketDesk.</p> : <p>Use <strong>+</strong> to set the main recipient, optional CCs, and daily send times.</p>)}
+            <dl className={`${styles.summary} ${styles.cardSummary}`}>
+              {saved && <>
+                <dt>To</dt><dd>{saved.to}</dd>
+                <dt>CC</dt><dd>{saved.cc.join(', ') || 'None'}</dd>
+                <dt>Daily schedules (PHT)</dt><dd>{saved.schedules.join(' · ')}</dd>
+                <dt>Important-news alerts</dt><dd>{saved.alerts ? 'On · To only' : 'Off'}</dd>
+              </>}
+              <dt>Facebook Pages</dt>
+              <dd className={styles.pageSummary}>{saved?.facebookPages.length || 'None saved'}
+                <button type="button" className={styles.info} aria-label="View saved Facebook Pages" title="View saved Facebook Pages" aria-haspopup="dialog" onClick={() => pageList.current?.showModal()}><span aria-hidden="true">ⓘ</span></button>
+              </dd>
+            </dl>
           </>}
-          <dt>Facebook Pages</dt>
-          <dd className={styles.pageSummary}>{saved?.facebookPages.length || 'None saved'}
-            <button type="button" className={styles.info} aria-label="View saved Facebook Pages" title="View saved Facebook Pages" aria-haspopup="dialog" onClick={() => pageList.current?.showModal()}><span aria-hidden="true">ⓘ</span></button>
-          </dd>
-        </dl>
-      </>}
-      <p><strong>Portfolio watchlist:</strong> {portfolioError ? 'Could not load Overview holdings.' : !holdings ? 'Loading Overview holdings…' : symbols.join(', ') || 'No open holdings. Code will include general market coverage only.'}</p>
-      <p className={shared.small}>Only ticker symbols go into the code, not share counts or balances. Generate again after your holdings or settings change.</p>
-      <div className={styles.actions}>
-        <button className={shared.action} type="button" onClick={getCode} disabled={!saved || !holdings || portfolioError}>Generate code</button>
-        {status && <span role="status">{status}</span>}
+        </div>
+        <div className={styles.scriptPanel}>
+          <h3>Portfolio watchlist</h3>
+          <p>{portfolioError ? 'Could not load Overview holdings.' : !holdings ? 'Loading Overview holdings…' : symbols.join(', ') || 'No open holdings. Code will include general market coverage only.'}</p>
+          <p className={shared.small}>The script uses ticker symbols only. Regenerate after holdings or settings change.</p>
+          <div className={styles.actions}>
+            <button className={shared.action} type="button" onClick={getCode} disabled={!saved || !holdings || portfolioError}>Generate code</button>
+            {status && <span role="status">{status}</span>}
+          </div>
+        </div>
       </div>
     </section>
 

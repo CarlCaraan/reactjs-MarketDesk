@@ -1,3 +1,6 @@
+.marketClock { display: grid; justify-items: end; gap: .12rem; }
+.countdown { color: var(--muted); font-size: .68rem; text-align: end; }
+.countdown strong { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .badge {
   display: inline-flex;
   flex-wrap: wrap;

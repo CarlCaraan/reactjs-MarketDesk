@@ -1,0 +1,10 @@
+.title { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.info { min-width: 44px; min-height: 44px; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.info:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.modal { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 1rem), 29rem); max-height: 90dvh; overflow: auto; padding: .8rem; border: 1px solid var(--rule); border-radius: .5rem; background: var(--glass), var(--paper); color: var(--ink); font-size: .85rem; }
+.modal::backdrop { background: rgb(0 0 0 / .4); }
+.modal header { justify-content: space-between; }
+.modal h2 { font-size: 1rem; font-weight: 700; }
+.modal ol { list-style: decimal; padding-inline-start: 1.3rem; margin-block: .45rem; }
+.modal li + li { margin-block-start: .4rem; }
+.modal p { color: var(--muted); }

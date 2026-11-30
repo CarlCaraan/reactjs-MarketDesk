@@ -1,5 +1,7 @@
 /* Shared density for side forms; centered dialogs keep their own styling. */
 .drawer {
+  --dialog-slide-x: 1.25rem;
+  --dialog-slide-y: 0px;
   position: fixed;
   inset: 0 0 0 auto;
   margin: 0;
@@ -24,9 +26,3 @@
 .drawer label { min-width: 0; }
 .drawer button { min-height: 44px; }
 .drawer :focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) {
-  .drawer[open] { animation: slide-in .2s ease-out; }
-  .drawer[open]::backdrop { animation: fade-in .2s ease-out; }
-}
-@keyframes slide-in { from { transform: translateX(100%); } }
-@keyframes fade-in { from { opacity: 0; } }
