@@ -2,7 +2,9 @@ export const maxSchedules = 6
 export const maxCc = 12
 export const draftKey = 'marketdesk-market-emailer'
 export const maxFacebookPages = 5
-export type Draft = { to: string; cc: string[]; schedules: string[]; alerts: boolean; facebookPages: string[] }
+export type FacebookPage = { name: string | null; url: string }
+export type Draft = { to: string; cc: string[]; schedules: string[]; alerts: boolean; facebookPages: FacebookPage[] }
+type DraftInput = Omit<Draft, 'facebookPages'> & { facebookPages?: (FacebookPage | string)[] }
 export const emptyDraft: Draft = { to: '', cc: [], schedules: ['07:00'], alerts: false, facebookPages: [] }
 
 function facebookPage(value: string) {
@@ -16,7 +18,7 @@ const isEmail = (s: string) => s.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]
 const isTime = (s: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s)
 const isSymbol = (s: string) => /^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(s)
 
-export function parseDraft(draft: Draft): Draft {
+export function parseDraft(draft: DraftInput): Draft {
   const to = draft.to.trim()
   const seen = new Set([to.toLowerCase()])
   const cc = draft.cc.map(s => s.trim()).filter(email => {
@@ -29,8 +31,17 @@ export function parseDraft(draft: Draft): Draft {
   if (!isEmail(to) || cc.some(s => !isEmail(s))) throw new Error('Enter one valid email address per To or CC field.')
   if (cc.length > maxCc) throw new Error(`Add up to ${maxCc} CC addresses.`)
   if (schedules.length === 0 || schedules.length > maxSchedules || schedules.some(s => !isTime(s))) throw new Error(`Choose 1–${maxSchedules} valid daily times (Philippine time).`)
-  const facebookPages = [...new Set((draft.facebookPages ?? []).map(facebookPage))]
-  if (facebookPages.length > maxFacebookPages) throw new Error(`Add up to ${maxFacebookPages} extra Facebook Pages.`)
+  const pageInputs = draft.facebookPages ?? []
+  if (pageInputs.length > maxFacebookPages) throw new Error(`Add up to ${maxFacebookPages} extra Facebook Pages.`)
+  const pages = new Map<string, FacebookPage>()
+  // Older settings kept only URLs. Keep those links and let the owner add names.
+  for (const input of pageInputs) {
+    const name = typeof input === 'string' ? null : input.name?.trim() ?? null
+    if (name !== null && (!name || [...name].length > 120)) throw new Error('Enter an FB Page Name of up to 120 characters.')
+    const url = facebookPage(typeof input === 'string' ? input : input.url)
+    if (!pages.get(url)?.name) pages.set(url, { name, url })
+  }
+  const facebookPages = [...pages.values()]
   return { to, cc, schedules, alerts: draft.alerts === true, facebookPages }
 }
 

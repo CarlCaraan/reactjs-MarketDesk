@@ -10,15 +10,19 @@ const draft = { to: 'owner@example.com', cc: ['one@example.com', 'two@example.co
 test('exports validated extra Facebook pages and ignores mismatched timelines', () => {
   assert.throws(() => parseDraft({...draft, facebookPages:['https://facebook.com.evil.example/my.page']}), /Facebook/)
   assert.throws(() => parseDraft({...draft, facebookPages:['https://www.facebook.com/share/p/abc']}), /Facebook/)
-  const settings = parseDraft({...draft, facebookPages:['https://facebook.com/profile.php?id=123456&ref=abc', 'https://www.facebook.com/profile.php?id=123456']})
-  assert.deepEqual(settings.facebookPages, ['https://www.facebook.com/profile.php?id=123456'])
+  const url = 'https://www.facebook.com/profile.php?id=123456'
+  assert.deepEqual(parseDraft({...draft, facebookPages:[url]}).facebookPages, [{name:null,url}])
+  assert.throws(() => parseDraft({...draft, facebookPages:[{name:'   ',url}]}), /FB Page Name/)
+  const settings = parseDraft({...draft, facebookPages:['https://facebook.com/profile.php?id=123456&ref=abc', {name:' Market Research ',url}]})
+  assert.deepEqual(settings.facebookPages, [{name:'Market Research',url}])
   const context = vm.createContext({console})
   const code = generateScript(template(), settings, ['TTWO'])
   const post = {createdTime: 1700000000, message: 'Sa tingin ko maganda ang US stock market.', permalink: 'https://www.facebook.com/123456/posts/999'}
   context.fixture = JSON.stringify({pageID:'123456',pageName:'Example Page',timelinePosts:[post],pluginHeight:500})
   vm.runInContext(code, context)
-  assert.equal(vm.runInContext("extraFacebookPost_(fixture, new Date(1700000001000), '', MARKETDESK.facebookPages[0]).name", context), 'Example Page')
-  assert.equal(vm.runInContext("extraFacebookPost_(fixture.replace('123456', '654321'), new Date(1700000001000), '', MARKETDESK.facebookPages[0])", context), null)
+  assert.equal(vm.runInContext('MARKETDESK.facebookPages[0].name', context), 'Market Research')
+  assert.equal(vm.runInContext("extraFacebookPost_(fixture, new Date(1700000001000), '', MARKETDESK.facebookPages[0].url).name", context), 'Example Page')
+  assert.equal(vm.runInContext("extraFacebookPost_(fixture.replace('123456', '654321'), new Date(1700000001000), '', MARKETDESK.facebookPages[0].url)", context), null)
 })
 
 test('uses unique open holdings, not sold symbols or quantities', () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import styles from '../../workspace/Workspace.module.css'
+import compact from '../../workspace/CompactDrawer.module.css'
 import ui from './CashLedger.module.css'
 import plusle from '../../../assets/plusle-pixel.png'
 import minun from '../../../assets/minun-pixel.png'
@@ -249,7 +250,7 @@ export function CashLedger({ target, hidden, onSessionExpired }: { target: React
       </>}
     </div>
     {message && <p role="status">{message}</p>}
-    <dialog ref={dialog} className={ui.drawer} aria-labelledby="deposit-form-heading"
+    <dialog ref={dialog} className={`${compact.drawer} ${ui.drawer}`} aria-labelledby="deposit-form-heading"
       onCancel={event => { if (busy) event.preventDefault() }}
       onPointerDown={event => {
         // Parehong dialog ang target ng backdrop at padding, kaya i-check ang bounds.
@@ -270,8 +271,10 @@ export function CashLedger({ target, hidden, onSessionExpired }: { target: React
       <form onSubmit={submit} key={formVersion}>
         <div className={ui.heading}><h2 id="deposit-form-heading">{mode === 'delete' ? `Delete ${recordName}?` : selected ? `Edit ${recordName}` : isWithdrawal ? 'Record withdrawal' : 'Add deposit'}</h2><button className={ui.close} type="button" aria-label={`Close ${recordName} drawer`} disabled={busy} onClick={() => dialog.current?.close()}>×</button></div>
         {mode === 'delete' ? <p>Remove the {recordName} dated {selected?.date}? This cannot be undone.</p> : <>
-          <label>Date<input name="date" type="date" required min="1999-01-01" max={today()} defaultValue={selected?.date ?? today()} /></label>
-          <label>Amount ({isWithdrawal ? 'USD' : 'PHP'})<input name="amount" type="number" inputMode="decimal" required min="0.01" max="1000000000" step="0.01" defaultValue={isWithdrawal ? selected?.amount_usd : selected && 'amount_php' in selected ? selected.amount_php : undefined} /></label>
+          <div className={ui.details}>
+            <label>Date<input name="date" type="date" required min="1999-01-01" max={today()} defaultValue={selected?.date ?? today()} /></label>
+            <label>Amount ({isWithdrawal ? 'USD' : 'PHP'})<input name="amount" type="number" inputMode="decimal" required min="0.01" max="1000000000" step="0.01" defaultValue={isWithdrawal ? selected?.amount_usd : selected && 'amount_php' in selected ? selected.amount_php : undefined} /></label>
+          </div>
           {isWithdrawal && !selected && <div>
             <label className={ui.applyValue}><input type="checkbox" name="apply-to-value" disabled={!savedValue || (savedValue.currency === 'PHP' && !fx)} aria-describedby="apply-withdrawal-help" />Apply to Go Trade Current Value?</label>
             <p id="apply-withdrawal-help">{!savedValue ? 'Save a current account value first.' : savedValue.currency === 'PHP' && !fx ? 'A USD/PHP reference rate is required to update your saved PHP value.' : `Deduct once from your saved ${savedValue.currency} value, only if it does not already reflect this withdrawal.`}</p>

@@ -279,12 +279,12 @@ function buildDigest_(news, now, isTest) {
   const natesHtml = '<h2>From Facebook — ' + natesTitle + '</h2><p>' + html_(natesNote) + '</p>' +
     (n ? (n.summary?'<p>'+html_(n.summary)+'</p>':'') + '<blockquote>' + html_(n.text) + '</blockquote><p>' + natesCaution + '</p>' : '') +
     '<p><a href="' + html_(natesUrl) + '">' + natesLinkLabel + '</a></p>';
-  const extraFacebookText = (news.facebook || []).map(({page,post}) =>
+  const extraFacebookText = (news.facebook || []).map(({page,name,post}) =>
     post ? post.name + ' · Opinyon · ' + post.date + ' PHT\n“' + post.text + '”\n' + post.url
-      : 'Walang nakumpirmang pampublikong post: ' + page).join('\n\n');
-  const extraFacebookHtml = (news.facebook || []).map(({page,post}) => post
+      : 'Walang nakumpirmang pampublikong post: ' + (name ? name + ' — ' : '') + page).join('\n\n');
+  const extraFacebookHtml = (news.facebook || []).map(({page,name,post}) => post
     ? '<h3>' + html_(post.name) + '</h3><p>Opinyon · ' + html_(post.date) + ' PHT</p><blockquote>' + html_(post.text) + '</blockquote><p><a href="' + html_(post.url) + '">Pinagmulan sa Facebook</a></p>'
-    : '<p>Walang nakumpirmang pampublikong post: <a href="' + html_(page) + '">' + html_(page) + '</a></p>').join('');
+    : '<p>Walang nakumpirmang pampublikong post: <a href="' + html_(page) + '">' + html_(name || page) + '</a></p>').join('');
   const pct = p => Number.isFinite(p) ? (p>0?'+':'')+p.toFixed(2)+'%' : '—';
   const cash = q => (q.symbol.startsWith('^')?'':'$') + q.close.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const latest = index.reduce((d,q)=>q.date>d?q.date:d,'');
@@ -354,8 +354,8 @@ function readFeeds_(now, lastNatesKey, properties) {
     news.quotes=timed_('closing prices sa Yahoo Finance',()=>readQuotes_(now));
     news.events=timed_('nakaimbak na kalendaryo (walang live request)',()=>cachedCalendar_(now));
     news.nates=timed_('pampublikong Facebook page ni Nates',()=>readFacebookPage_(BRIEF.natesPage,now,lastNatesKey));
-    news.facebook=MARKETDESK.facebookPages.filter(page=>page!==BRIEF.natesPage).map(page=>({
-      page, post:readFacebookPage_(page,now,properties?.getProperty('marketDeskFacebookLast:' + page))
+    news.facebook=MARKETDESK.facebookPages.filter(({url})=>url!==BRIEF.natesPage).map(({url:page,name})=>({
+      page, name, post:readFacebookPage_(page,now,properties?.getProperty('marketDeskFacebookLast:' + page))
     }));
   }
   return news;

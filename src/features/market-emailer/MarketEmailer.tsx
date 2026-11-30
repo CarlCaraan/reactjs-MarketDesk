@@ -7,6 +7,7 @@ import { EmailScope } from './EmailScope'
 import type { Draft } from './emailer'
 import type { Snapshot } from '../portfolio/PortfolioData'
 import shared from '../workspace/Workspace.module.css'
+import compact from '../workspace/CompactDrawer.module.css'
 import styles from './MarketEmailer.module.css'
 
 const appsScriptUrl = 'https://script.google.com'
@@ -138,7 +139,7 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
       </div>
     </section>
 
-    <dialog ref={editor} className={`${styles.modal} ${styles.drawer}`} aria-labelledby="emailer-edit" onCancel={event => { if (savingRef.current) event.preventDefault() }} onClick={event => {
+    <dialog ref={editor} className={`${compact.drawer} ${styles.drawer}`} aria-labelledby="emailer-edit" onCancel={event => { if (savingRef.current) event.preventDefault() }} onClick={event => {
       const bounds = event.currentTarget.getBoundingClientRect()
       if (!savingRef.current && event.target === event.currentTarget && (event.clientX < bounds.left || event.clientX >= bounds.right || event.clientY < bounds.top || event.clientY >= bounds.bottom)) editor.current?.close()
     }}>
@@ -155,7 +156,7 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
         </fieldset>
         <fieldset>
           <legend>Delivery schedule</legend>
-          <p className={shared.small}>Every day, including weekends. Times are Philippine time; Google runs approximately ±15 minutes from each time.</p>
+          <p>Daily, including weekends · Philippine time · Google may run ±15 minutes.</p>
           {draft.schedules.map((time,index) => <div className={styles.row} key={index}>
             <label>Daily time {index+1}<input type="time" required value={time} onChange={event => setDraft({...draft, schedules:draft.schedules.map((value,i)=>i===index ? event.target.value : value)})} /></label>
             <button type="button" className={shared.action} disabled={draft.schedules.length <= 1} aria-label={`Remove daily time ${index+1}`} onClick={() => setDraft({...draft, schedules:draft.schedules.filter((_,i)=>i!==index)})}>−</button>
@@ -164,12 +165,15 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
         </fieldset>
         <fieldset disabled={saving}>
           <legend>Facebook Pages</legend>
-          <p className={shared.small}>Nates is included. Add public Facebook Page links, not post or share links. An excerpt is included only if the public timeline can be verified.</p>
+          <p>Use a public Page URL, not a post or share link.</p>
           {draft.facebookPages.map((page,index) => <div className={styles.row} key={index}>
-            <label>FB Page Link {index+1}<input type="url" required maxLength={500} placeholder="https://www.facebook.com/yourpage" value={page} onChange={event => setDraft({...draft, facebookPages:draft.facebookPages.map((value,i)=>i===index ? event.target.value : value)})} /></label>
+            <div className={styles.pageFields}>
+              <label>FB Page Name {index+1}<input required maxLength={120} value={page.name ?? ''} onChange={event => setDraft({...draft, facebookPages:draft.facebookPages.map((value,i)=>i===index ? {...value, name:event.target.value} : value)})} /></label>
+              <label>FB Page Link {index+1}<input type="url" required maxLength={500} placeholder="https://www.facebook.com/yourpage" value={page.url} onChange={event => setDraft({...draft, facebookPages:draft.facebookPages.map((value,i)=>i===index ? {...value, url:event.target.value} : value)})} /></label>
+            </div>
             <button type="button" className={shared.action} aria-label={`Remove FB Page Link ${index+1}`} onClick={() => setDraft({...draft, facebookPages:draft.facebookPages.filter((_,i)=>i!==index)})}>−</button>
           </div>)}
-          <button type="button" className={shared.action} disabled={draft.facebookPages.length >= maxFacebookPages} onClick={() => setDraft({...draft, facebookPages:[...draft.facebookPages,'']})}>+ Add FB Page Link</button>
+          <button type="button" className={shared.action} disabled={draft.facebookPages.length >= maxFacebookPages} onClick={() => setDraft({...draft, facebookPages:[...draft.facebookPages,{name:'',url:''}]})}>+ Add FB Page Link</button>
         </fieldset>
         <label className={styles.check}><input type="checkbox" checked={draft.alerts} onChange={event => setDraft({...draft, alerts:event.target.checked})} /> Also check for important news every 15 minutes (To only)</label>
         {error && <p role="alert">{error}</p>}

@@ -1,0 +1,32 @@
+/* Shared density for side forms; centered dialogs keep their own styling. */
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, var(--drawer-width, 23rem));
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  padding: .65rem .75rem max(.65rem, env(safe-area-inset-bottom));
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--glass), var(--paper);
+  color: var(--ink);
+  font-size: .85rem;
+  line-height: 1.35;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.drawer::backdrop { background: rgb(0 0 0 / .4); }
+.drawer > form { display: grid; gap: .45rem; }
+.drawer h2 { font-size: 1rem; font-weight: 700; }
+.drawer p { margin: 0; font-size: .78rem; }
+.drawer label { min-width: 0; }
+.drawer button { min-height: 44px; }
+.drawer :focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] { animation: slide-in .2s ease-out; }
+  .drawer[open]::backdrop { animation: fade-in .2s ease-out; }
+}
+@keyframes slide-in { from { transform: translateX(100%); } }
+@keyframes fade-in { from { opacity: 0; } }

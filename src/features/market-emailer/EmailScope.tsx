@@ -23,7 +23,7 @@ export function EmailScope({ dialog, saved, symbols }: { dialog: RefObject<HTMLD
         <dt>To</dt><dd>{saved.to}</dd><dt>CC</dt><dd>{saved.cc.join(', ') || 'None'}</dd>
         <dt>Daily times (PHT)</dt><dd>{saved.schedules.join(' · ')}</dd>
         <dt>Watchlist</dt><dd>{symbols.join(', ') || 'No symbols available'}</dd>
-        <dt>Added Facebook Pages</dt><dd>{saved.facebookPages.length > 0 ? <ul>{saved.facebookPages.map(page => <li key={page}>{page}</li>)}</ul> : 'None added'}</dd>
+        <dt>Added Facebook Pages</dt><dd>{saved.facebookPages.length > 0 ? <ul>{saved.facebookPages.map(({name,url}) => <li key={url}>{name && <><strong>{name}</strong> · </>}<span>{url}</span></li>)}</ul> : 'None added'}</dd>
       </dl> : <p>No saved settings available yet.</p>}
       <dl className={styles.scope}>{sections.map(([title, description]) => <div key={title}><dt>{title}</dt><dd>{description}</dd></div>)}</dl>
       <h3>Important-news alert{saved ? saved.alerts ? ' · On' : ' · Off' : ''}</h3>

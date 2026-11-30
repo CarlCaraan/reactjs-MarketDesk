@@ -16,12 +16,10 @@
 .summary dd { margin: 0; overflow-wrap: anywhere; }
 .modal { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 1rem), 44rem); max-height: 90dvh; overflow: auto; padding: 1rem; border: 1px solid var(--rule); border-radius: .5rem; color: var(--ink); background: var(--glass), var(--paper); }
 .modal::backdrop { background: rgb(0 0 0 / .4); }
-.drawer { inset: 0 0 0 auto; margin: 0; width: min(100%, 25rem); max-width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+.drawer { --drawer-width: 25rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .drawer[open] { animation: slide-in .2s ease-out; }
   .modal[open]::backdrop { animation: fade-in .2s ease-out; }
 }
-@keyframes slide-in { from { transform: translateX(100%); } }
 @keyframes fade-in { from { opacity: 0; } }
 .form, .form fieldset { display: grid; gap: .55rem; }
 .form fieldset { min-width: 0; padding: .55rem; border: 1px solid var(--rule); border-radius: .3rem; }
@@ -43,6 +41,14 @@
 .check input { appearance: auto; flex: none; }
 .form button, .inline { min-height: 44px; justify-self: start; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; align-items: end; }
+.drawer .form { gap: .4rem; }
+.drawer .form fieldset { gap: .35rem; padding: .3rem .45rem; }
+.drawer legend { padding-inline: .2rem; font-size: .82rem; font-weight: 650; }
+.drawer .form label { gap: .12rem; }
+.drawer .form .check { gap: .4rem; }
+.drawer .row > button { min-width: 44px; }
+.pageFields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); min-width: 0; gap: .35rem; }
+@media (max-width: 350px) { .pageFields { grid-template-columns: 1fr; } }
 .form ol { list-style: decimal; padding-inline-start: 1.35rem; }
 .form li { margin-block: .35rem; overflow-wrap: anywhere; }
 .form .copyLink { min-height: 0; display: inline; color: inherit; text-decoration: underline; cursor: pointer; }
