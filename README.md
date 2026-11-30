@@ -57,11 +57,11 @@ Run `npm.cmd ci` after cloning or when the lockfile changes. Open `http://localh
 
 In **Portfolio → Add deposit**, enter the date and PHP amount. The API stores both amounts, the USD/PHP rate, and the reference date in PostgreSQL. It uses the latest Frankfurter reference rate on or before the deposit date (within seven days); amount-only edits preserve the stored rate. If rate lookup fails, no write is made. The USD figure is an estimate, not the broker's actual USD credit.
 
-Optionally enter your current Gotrade account value (including cash), choose PHP or USD, and click **Save value**. The amount and currency are saved in this browser; clearing the amount and saving removes them. The comparison uses deposits in the selected currency. The alternate-currency display uses the latest available dated Frankfurter reference rate. The comparison assumes all deposits are recorded and no withdrawals were made; it is not trading P&L or a live valuation. Apply backend migration `sql/004_deposits.sql` to enable this feature.
+Optionally enter your current Gotrade account value (including cash), choose PHP or USD, and click **Save value**. With backend migration `sql/007_gotrade_account_value.sql`, the amount and currency are shared through PostgreSQL. If no shared value exists, the previous local value from this browser can prefill the form; review it before saving. Clearing the amount and saving removes the shared value. The alternate-currency display uses the latest dated Frankfurter reference rate. This is a manual snapshot, not trading P&L or a live valuation.
 
 ### Withdrawals
 
-Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter the date and USD amount of a completed withdrawal; this does not move funds. Withdrawals can be edited or deleted. After backend migration `sql/005_withdrawals.sql`, the USD comparison uses estimated deposits minus recorded USD withdrawals. If the saved account value is PHP and there are withdrawals, switch to USD to see the comparison.
+Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter the date and USD amount of a completed withdrawal; this does not move funds. Opt in with **Apply to Go Trade Current Value?** only if your saved value does not already reflect the withdrawal. Linked edits apply only the difference, and deletion reverses the deduction. Manually replacing the snapshot resets these links; older browser-only links are not imported. The USD comparison uses estimated deposits minus recorded USD withdrawals. If the saved account value is PHP and there are withdrawals, switch to USD to see the comparison.
 
 ## Portfolio target
 

@@ -4,27 +4,24 @@ import styles from './Workspace.module.css'
 import ui from './Deposits.module.css'
 import plusle from '../../assets/plusle-pixel.png'
 import minun from '../../assets/minun-pixel.png'
-import { accountComparison, cents, parseAccountValue, reconcileWithdrawal } from './accountValue'
+import { accountComparison, cents, parseAccountValue } from './accountValue'
 import { parseUsdPhpRate } from './portfolioTarget'
 import type { Currency } from './portfolioTarget'
 
-type Withdrawal = { id: string; date: string; amount_usd: string }
+type Withdrawal = { id: string; date: string; amount_usd: string; applied: boolean }
 type Deposit = { id: string; date: string; amount_php: string; amount_usd: string; usd_php: string; fx_date: string }
 const url = '/api/v1/deposits'
 const withdrawalsUrl = '/api/v1/withdrawals'
+const accountValueUrl = `${withdrawalsUrl}/account-value`
 const php = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila', dateStyle: 'short' }).format(new Date())
 
 const valueKey = 'marketdesk-gotrade-account-value'
-type AppliedWithdrawal = { amount: string; rate: number | null }
-type SavedValue = NonNullable<ReturnType<typeof parseAccountValue>> & { applied: Record<string, AppliedWithdrawal> }
-
-function readAccountValue(): SavedValue | null {
+function readLegacyAccountValue() {
   try {
     const saved = JSON.parse(localStorage.getItem(valueKey) ?? 'null')
-    const value = parseAccountValue(saved?.amount, saved?.currency)
-    return value ? { ...value, applied: saved.applied ?? {} } : null
+    return parseAccountValue(saved?.amount, saved?.currency)
   } catch { return null }
 }
 
@@ -43,13 +40,16 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [savedValue, setSavedValue] = useState(readAccountValue)
-  const [value, setValue] = useState(() => savedValue?.amount ?? '')
-  const [currency, setCurrency] = useState<Currency>(() => savedValue?.currency ?? 'USD')
+  const [savedValue, setSavedValue] = useState<ReturnType<typeof parseAccountValue>>(null)
+  const [value, setValue] = useState('')
+  const [currency, setCurrency] = useState<Currency>('USD')
+  const [valueState, setValueState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [valueAttempt, setValueAttempt] = useState(0)
+  const [savingValue, setSavingValue] = useState(false)
   const [valueNotice, setValueNotice] = useState('')
   const [fx, setFx] = useState<ReturnType<typeof parseUsdPhpRate>>(null)
   const [fxUnavailable, setFxUnavailable] = useState(false)
-  const showEquivalent = !hidden && savedValue !== null
+  const showEquivalent = savedValue !== null && (!hidden || savedValue.currency === 'PHP')
   useEffect(() => {
     if (!showEquivalent) return
     const controller = new AbortController()
@@ -62,19 +62,6 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
     return () => controller.abort()
   }, [showEquivalent])
 
-  function saveAccountValue(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const next = parseAccountValue(value, currency)
-    if (!next && value !== '') { setValueNotice('Enter a valid non-negative amount with up to two decimal places.'); return }
-    try {
-      // A manual balance replaces the snapshot; old deductions may already be included.
-      const snapshot = next && { ...next, applied: {} }
-      if (snapshot) localStorage.setItem(valueKey, JSON.stringify(snapshot))
-      else localStorage.removeItem(valueKey)
-      setSavedValue(snapshot)
-      setValueNotice(next ? 'Account value saved on this browser.' : 'Saved account value cleared.')
-    } catch { setValueNotice('Browser storage unavailable. Account value was not saved.') }
-  }
   const dialog = useRef<HTMLDialogElement>(null)
   const pressedBackdrop = useRef(false)
   const expiry = useRef(onSessionExpired)
@@ -89,6 +76,42 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
     }
     return response
   }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void request(accountValueUrl, { signal: controller.signal }).then(r => r.json()).then(data => {
+      if (controller.signal.aborted) return
+      // Prefill lang ang legacy browser value; walang automatic overwrite o pag-link ng lumang withdrawals.
+      const legacy = data === null ? readLegacyAccountValue() : null
+      setSavedValue(data)
+      setValue((data ?? legacy)?.amount ?? '')
+      setCurrency((data ?? legacy)?.currency ?? 'USD')
+      setValueState('ready')
+      setValueNotice(legacy ? 'Previous browser value found. Select Save value to share it.' : '')
+    }).catch(() => { if (!controller.signal.aborted) setValueState('error') })
+    return () => controller.abort()
+  }, [request, valueAttempt])
+
+  async function saveAccountValue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (savingValue || busy || valueState !== 'ready') return
+    const next = parseAccountValue(value, currency)
+    if (!next && value !== '') { setValueNotice('Enter a valid non-negative amount with up to two decimal places.'); return }
+    setSavingValue(true)
+    try {
+      const response = await request(accountValueUrl, next ? {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next),
+      } : { method: 'DELETE' })
+      const saved = next ? await response.json() : null
+      setSavedValue(saved)
+      setValue(saved?.amount ?? '')
+      setWithdrawals(current => current?.map(row => ({ ...row, applied: false })) ?? null)
+      setValueNotice(next ? 'Account value saved to MarketDesk.' : 'Saved account value cleared.')
+      try { localStorage.removeItem(valueKey) } catch { /* Shared value is already saved. */ }
+    } catch (cause) {
+      setValueNotice(cause instanceof Error ? cause.message : 'Could not save the account value.')
+    } finally { setSavingValue(false) }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -115,45 +138,39 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || savingValue) return
     const data = new FormData(event.currentTarget)
     const base = isWithdrawal ? withdrawalsUrl : url
     const endpoint = selected ? `${base}/${selected.id}` : base
     setBusy(true)
     setError('')
     try {
-      const snapshot = isWithdrawal ? readAccountValue() : null
-      const linked = selected && snapshot?.applied[selected.id]
-      const shouldApply = isWithdrawal && (linked || (!selected && data.has('apply-to-value')))
-      const rate = linked ? linked.rate : snapshot?.currency === 'PHP' ? fx?.rate ?? null : null
       const amount = mode === 'delete' ? null : data.get('amount')
-      // Validate first; only change the browser snapshot once the database write succeeds.
-      const adjusted = shouldApply ? reconcileWithdrawal(snapshot, linked ? linked.amount : null, amount, rate) : null
+      const applied = isWithdrawal && !selected && data.has('apply-to-value') && savedValue
+        ? { apply_currency: savedValue.currency, apply_rate: savedValue.currency === 'PHP' ? fx?.rate.toFixed(8) : undefined } : {}
       let saved: Deposit | Withdrawal | null = null
       if (mode === 'delete') await request(endpoint, { method: 'DELETE' })
       else saved = await (await request(endpoint, { method: selected ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: data.get('date'), [isWithdrawal ? 'amount_usd' : 'amount_php']: amount }) })).json()
+        body: JSON.stringify({ date: data.get('date'), [isWithdrawal ? 'amount_usd' : 'amount_php']: amount, ...applied }) })).json()
       // Recompute totals immediately from the confirmed row, not an old list request.
-      const update = <T extends Withdrawal,>(list: T[] | null, row: T | null) =>
+      const update = <T extends { id: string; date: string },>(list: T[] | null, row: T | null) =>
         [...(list ?? []).filter(item => item.id !== (selected?.id ?? row?.id)), ...(row ? [row] : [])]
           .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
-      if (isWithdrawal) setWithdrawals(list => update(list, saved))
+      if (isWithdrawal) setWithdrawals(list => update(list, saved && 'applied' in saved ? saved : null))
       else setRows(list => update(list, saved && 'amount_php' in saved ? saved : null))
       dialog.current?.close()
       setMessage(`${isWithdrawal ? 'Withdrawal' : 'Deposit'} ${mode === 'delete' ? 'deleted' : 'saved'}.`)
-      if (adjusted && snapshot) {
+      if (isWithdrawal) {
         try {
-          if (JSON.stringify(readAccountValue()) !== JSON.stringify(snapshot)) throw new Error('Snapshot changed')
-          const applied = { ...snapshot.applied }
-          if (saved) applied[saved.id] = { amount: saved.amount_usd, rate }
-          else if (selected) delete applied[selected.id]
-          const next = { ...adjusted, applied }
-          localStorage.setItem(valueKey, JSON.stringify(next))
-          setSavedValue(next)
-          setValue(adjusted.amount)
-          setCurrency(adjusted.currency)
-          setValueNotice('Saved account value updated after withdrawal.')
-        } catch { setMessage('Withdrawal record updated, but the saved account value could not be synced. Update it manually.') }
+          // The API already committed the adjustment; read back the shared value for display.
+          const current = await (await request(accountValueUrl)).json()
+          setSavedValue(current)
+          if (current?.amount !== savedValue?.amount || current?.currency !== savedValue?.currency) {
+            setValue(current?.amount ?? '')
+            setCurrency(current?.currency ?? 'USD')
+            setValueNotice('Shared account value refreshed.')
+          }
+        } catch { setMessage('Withdrawal updated. Refresh Portfolio to reload the saved account value.') }
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the change.')
@@ -167,7 +184,7 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
   const comparison = savedValue ? accountComparison(savedValue, totalPhp, totalUsd - withdrawnUsd, fx?.rate ?? null) : null
   const difference = rows?.length && !loadError && withdrawals && !withdrawalError && (savedValue?.currency === 'USD' || !withdrawals.length) ? comparison?.difference ?? null : null
   const comparisonBase = withdrawnUsd > 0n ? 'net contributions' : 'deposits'
-  const withdrawDisabled = withdrawals === null || !!withdrawalError
+  const withdrawDisabled = withdrawals === null || !!withdrawalError || savingValue || busy
   const recordName = isWithdrawal ? 'withdrawal' : 'deposit'
   const addDisabled = rows === null || !!loadError
   return <>
@@ -196,10 +213,13 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
       </>}
       {!hidden && <div className={ui.comparison}>
         <form className={ui.valueForm} onSubmit={saveAccountValue}>
-          <label>Current Gotrade account value<input type="number" min="0" max="9999999999.99" step="0.01" value={value} onChange={event => { setValue(event.target.value); setValueNotice('') }} placeholder="Enter the total including cash" /></label>
-          <label>Account value currency<select value={currency} onChange={event => { setCurrency(event.target.value === 'PHP' ? 'PHP' : 'USD'); setValueNotice('') }}><option value="USD">USD</option><option value="PHP">PHP</option></select></label>
-          <button className={styles.action} type="submit">Save value</button>
+          <label>Current Gotrade account value<input disabled={valueState !== 'ready' || savingValue || busy} type="number" min="0" max="9999999999.99" step="0.01" value={value} onChange={event => { setValue(event.target.value); setValueNotice('') }} placeholder="Enter the total including cash" /></label>
+          <label>Account value currency<select disabled={valueState !== 'ready' || savingValue || busy} value={currency} onChange={event => { setCurrency(event.target.value === 'PHP' ? 'PHP' : 'USD'); setValueNotice('') }}><option value="USD">USD</option><option value="PHP">PHP</option></select></label>
+          <button className={styles.action} type="submit" disabled={valueState !== 'ready' || savingValue || busy}>{savingValue ? 'Saving…' : 'Save value'}</button>
         </form>
+        {valueState === 'loading' && <p role="status">Loading shared account value…</p>}
+        {valueState === 'error' && <><p role="alert">Could not load the shared account value. Check migration 007 and the API.</p>
+          <button type="button" className={styles.action} onClick={() => { setValueState('loading'); setValueAttempt(n => n + 1) }}>Retry account value</button></>}
         {valueNotice && <p role="status">{valueNotice}</p>}
         {savedValue && <p>Saved value: <strong>{(savedValue.currency === 'PHP' ? php : usd).format(Number(savedValue.amount))}</strong>
           {comparison?.equivalent != null && <> · ≈ {(savedValue.currency === 'PHP' ? usd : php).format(comparison.equivalent)} ({fx?.date} FX)</>}
@@ -258,7 +278,7 @@ export function Deposits({ target, hidden, onSessionExpired }: { target: ReactNo
           </div>}
           <p>{isWithdrawal ? 'Record a completed withdrawal. This does not move money from Gotrade.' : 'USD is estimated using the deposit date or the closest earlier Frankfurter reference rate.'}</p>
         </>}
-        {isWithdrawal && selected && savedValue?.applied[selected.id] && <p>{mode === 'delete' ? 'The previously applied amount will be added back to your saved value.' : 'Only the difference will be applied to your saved value.'}</p>}
+        {isWithdrawal && selected && 'applied' in selected && selected.applied && <p>{mode === 'delete' ? 'The previously applied amount will be added back to your saved value.' : 'Only the difference will be applied to your saved value.'}</p>}
         {error && <p role="alert">{error}</p>}
         <button className={styles.action} type="submit" disabled={busy}>{busy ? 'Working…' : `${mode === 'delete' ? 'Delete' : 'Save'} ${recordName}`}</button>
       </form>
