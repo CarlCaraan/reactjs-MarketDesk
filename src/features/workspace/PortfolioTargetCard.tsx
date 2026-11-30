@@ -6,6 +6,7 @@ import styles from './Workspace.module.css'
 import targetStyles from './PortfolioTargetCard.module.css'
 
 const storageKey = 'marketdesk-portfolio-target'
+const targetUrl = '/api/v1/portfolio/target'
 const currencies = {
   PHP: new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0 }),
   USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }),
@@ -20,19 +21,53 @@ function readTarget(): PortfolioTarget | null {
       const amount = parseTarget(String(value.amount))
       if (amount !== null) return { amount, currency: value.currency }
     }
-  } catch { /* Storage may be unavailable; the form can still show a temporary target. */ }
+  } catch { /* No previous browser target to offer. */ }
   return null
 }
 
+function readSharedTarget(value: unknown): PortfolioTarget {
+  if (!value || typeof value !== 'object' || !('amount' in value) || typeof value.amount !== 'string' ||
+      !('currency' in value) || (value.currency !== 'PHP' && value.currency !== 'USD')) throw new Error('Invalid target response')
+  const amount = parseTarget(value.amount)
+  if (amount === null) throw new Error('Invalid target amount')
+  return { amount, currency: value.currency }
+}
+
 export function PortfolioTargetCard({ investedUsd, hideValue }: { investedUsd: string | null; hideValue: boolean }) {
-  const [target, setTarget] = useState(readTarget)
-  const [amount, setAmount] = useState(() => target ? String(target.amount) : '')
-  const [currency, setCurrency] = useState<Currency>(() => target?.currency ?? 'PHP')
+  const [target, setTarget] = useState<PortfolioTarget | null>(null)
+  const [amount, setAmount] = useState('')
+  const [currency, setCurrency] = useState<Currency>('PHP')
   const [notice, setNotice] = useState('')
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [saving, setSaving] = useState(false)
   const [fx, setFx] = useState<ReturnType<typeof parseUsdPhpRate>>(null)
   const [fxFailed, setFxFailed] = useState(false)
   const [fxAttempt, setFxAttempt] = useState(0)
   const needsFx = target?.currency === 'PHP'
+
+  useEffect(() => {
+    const check = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch(targetUrl, { cache: 'no-store', signal: check.signal })
+        if (!response.ok) throw new Error('Target unavailable')
+        const data: unknown = await response.json()
+        const saved = data === null ? null : readSharedTarget(data)
+        if (check.signal.aborted) return
+        // Kung wala pang shared target, prefill lang ang lumang value. User pa rin ang pipili kung ise-save.
+        const previous = saved ?? readTarget()
+        setTarget(saved)
+        setAmount(previous ? String(previous.amount) : '')
+        setCurrency(previous?.currency ?? 'PHP')
+        setNotice(!saved && previous ? 'Previous browser target found. Select Save target to share it.' : '')
+        setLoadState('ready')
+      } catch {
+        if (!check.signal.aborted) setLoadState('error')
+      }
+    })()
+    return () => check.abort()
+  }, [loadAttempt])
 
   // PHP target lang ang kailangan ng exchange rate. Currency pair lang ang request.
   useEffect(() => {
@@ -55,19 +90,26 @@ export function PortfolioTargetCard({ investedUsd, hideValue }: { investedUsd: s
     return () => { window.clearTimeout(deadline); controller.abort() }
   }, [needsFx, fxAttempt])
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (loadState !== 'ready' || saving) return
     const parsed = parseTarget(amount)
     if (parsed === null) return setNotice('Enter a positive amount up to 1 billion, with at most two decimal places.')
-    const next = { amount: parsed, currency }
-    if (currency !== target?.currency) { setFx(null); setFxFailed(false) }
-    setTarget(next)
+    setSaving(true)
+    setNotice('')
     try {
-      // Browser lang ang may saved goal; hindi ito nagsusulat sa PostgreSQL.
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      setNotice('Target saved on this browser.')
+      const response = await fetch(targetUrl, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: parsed, currency }),
+      })
+      if (!response.ok) throw new Error('Target unavailable')
+      const next = readSharedTarget(await response.json())
+      if (next.currency !== target?.currency) { setFx(null); setFxFailed(false) }
+      setTarget(next)
+      setNotice('Target saved to MarketDesk.')
     } catch {
-      setNotice('Target set for this visit. Browser storage is unavailable.')
+      setNotice('Could not save the shared target. Try again.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -76,12 +118,15 @@ export function PortfolioTargetCard({ investedUsd, hideValue }: { investedUsd: s
   return <section className={`${styles.panel} ${targetStyles.card}`} aria-labelledby="portfolio-target-heading">
     <h2 id="portfolio-target-heading">Portfolio target</h2>
     <form className={targetStyles.form} onSubmit={save}>
-      <label>Target amount<input inputMode="decimal" value={amount} maxLength={20} placeholder="1,000,000" required onChange={event => setAmount(event.target.value)} /></label>
-      <label>Currency<select value={currency} onChange={event => setCurrency(event.target.value === 'USD' ? 'USD' : 'PHP')}>
+      <label>Target amount<input disabled={loadState !== 'ready' || saving} inputMode="decimal" value={amount} maxLength={20} placeholder="1,000,000" required onChange={event => setAmount(event.target.value)} /></label>
+      <label>Currency<select disabled={loadState !== 'ready' || saving} value={currency} onChange={event => setCurrency(event.target.value === 'USD' ? 'USD' : 'PHP')}>
         <option value="PHP">PHP</option><option value="USD">USD</option>
       </select></label>
-      <button className={styles.action} type="submit">Save target</button>
+      <button className={styles.action} type="submit" disabled={loadState !== 'ready' || saving}>{saving ? 'Saving…' : 'Save target'}</button>
     </form>
+    {loadState === 'loading' && <p role="status">Loading shared target…</p>}
+    {loadState === 'error' && <><p role="alert">Could not load the shared target. Check the API and database setup.</p>
+      <button type="button" className={styles.action} onClick={() => { setLoadState('loading'); setLoadAttempt(n => n + 1) }}>Retry target</button></>}
     {notice && <p role="status">{notice}</p>}
     {target && (hideValue ? <p>Target progress hidden.</p> : <div className={targetStyles.result}>
       {progress ? <>

@@ -12,6 +12,11 @@ export function AccessCard({ onUnlock }: { onUnlock: (session: Session) => void 
   const input = useRef<HTMLInputElement>(null)
   const unlocking = useRef(false)
 
+  // Pag lumabas ang PIN form, puwede nang mag-type nang hindi nagki-click o tumatalon ang page.
+  useEffect(() => {
+    input.current?.focus({ preventScroll: true })
+  }, [])
+
   // Gamitin ang cooldown na ibinigay ng API bago muling payagan ang input.
   useEffect(() => {
     if (retryAt === null) return

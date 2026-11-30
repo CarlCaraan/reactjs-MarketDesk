@@ -8,6 +8,7 @@ import { Workspace } from '../workspace/Workspace'
 import styles from './LandingPage.module.css'
 
 const contents = ['Stock news', 'Trade history', 'AI stock research', 'Learning goals']
+const sessionCheckMs = 3000
 
 export function LandingPage() {
   // undefined = chine-check pa; null = signed out; object = signed in.
@@ -15,6 +16,7 @@ export function LandingPage() {
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const [pinChanged, setPinChanged] = useState(false)
+  const [sessionNotice, setSessionNotice] = useState('')
 
   // Sa pag-open o refresh, ang backend ang nagva-validate ng existing cookie.
   useEffect(() => {
@@ -26,6 +28,36 @@ export function LandingPage() {
     })
     return () => check.abort()
   }, [])
+
+  useEffect(() => {
+    if (!session) return
+    const check = new AbortController()
+    let timer: number
+
+    // I-check ang session habang bukas ang workspace. Isang request lang at a time,
+    // para ang naka-pause na breakpoint ay hindi ituring na disconnected.
+    async function recheck() {
+      try {
+        const current = await getSession(check.signal)
+        if (check.signal.aborted) return
+        if (current) {
+          timer = window.setTimeout(() => void recheck(), sessionCheckMs)
+          return
+        }
+        setSessionNotice('Your session ended. Enter your PIN to sign in again.')
+      } catch {
+        if (check.signal.aborted) return
+        setSessionNotice('Lost connection to MarketDesk. Enter your PIN once the API is back.')
+      }
+      setSession(null)
+    }
+
+    timer = window.setTimeout(() => void recheck(), sessionCheckMs)
+    return () => {
+      window.clearTimeout(timer)
+      check.abort()
+    }
+  }, [session])
 
   async function signOut() {
     setSigningOut(true)
@@ -77,9 +109,10 @@ export function LandingPage() {
           </section>
           <div className={styles.accessStage}>
             {pinChanged && <p className={styles.note} role="status">PIN updated. Sign in with your new PIN.</p>}
+            {sessionNotice && <p className={styles.note} role="status">{sessionNotice}</p>}
             {session === undefined ? (
               <p className={styles.note} role="status">Checking your session…</p>
-            ) : <AccessCard onUnlock={(owner) => { setPinChanged(false); setSession(owner) }} />}
+            ) : <AccessCard onUnlock={(owner) => { setPinChanged(false); setSessionNotice(''); setSession(owner) }} />}
           </div>
         </div>
 

@@ -34,7 +34,7 @@ Playwright was used for local browser verification; it is not an application dep
 | [`src/features/workspace/`](src/features/workspace/) | Navigation, portfolio screens, report import, settings, and daily footer |
 | [`src/features/market/`](src/features/market/) | Calculate and display the scheduled U.S. market phase |
 
-FastAPI verifies the PIN and issues the HttpOnly session cookie. The browser saves the theme, amount visibility, portfolio target, and daily quote in `localStorage`, but not the PIN or session token.
+FastAPI verifies the PIN and issues the HttpOnly session cookie. The browser saves the theme, amount visibility, and daily quote in `localStorage`, but not the PIN or session token.
 
 ## Run locally
 
@@ -65,7 +65,7 @@ Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter t
 
 ## Portfolio target
 
-Set a target in PHP or USD in the Portfolio tab. The target stays in this browser; trade totals still come from PostgreSQL. Progress uses net cash invested from imported trades, not market value or profit. PHP targets use a dated [Frankfurter USD/PHP reference rate](https://frankfurter.dev/) to show an estimated USD shortfall. The FX request sends no target or trade data. If the rate is unavailable, the card shows the saved goal without estimating a shortfall.
+Set a target in PHP or USD in the Portfolio tab. After backend migration `sql/006_portfolio_target.sql`, the target is saved in the same PostgreSQL database as the trades and shared between browsers using that database. If the database has no target yet, the form prefills the previous target from this browser, if one exists. Review it and click **Save target** to make it shared. Progress uses net cash invested from imported trades, not market value or profit. PHP targets use a dated [Frankfurter USD/PHP reference rate](https://frankfurter.dev/) to show an estimated USD shortfall. The FX request sends no target or trade data. If the rate is unavailable, the card shows the saved goal without estimating a shortfall.
 
 The eye icon on Overview and Portfolio hides summary amounts, cash history, and target progress from view. It remembers the setting in this browser. Individual transactions stay visible; this is a display preference, not an access control.
 
