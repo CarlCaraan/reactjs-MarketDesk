@@ -28,6 +28,7 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
   const editor = useRef<HTMLDialogElement>(null)
   const output = useRef<HTMLDialogElement>(null)
   const scope = useRef<HTMLDialogElement>(null)
+  const pageList = useRef<HTMLDialogElement>(null)
   const codeField = useRef<HTMLTextAreaElement>(null)
   const symbols = holdingSymbols(holdings ?? [])
 
@@ -125,12 +126,21 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
       {loadState === 'loading' ? <p role="status">Loading shared email settings…</p> : loadState === 'error' ? <>
         <p role="alert">Could not load shared email settings. Check the API and migration 008.</p>
         <button type="button" className={shared.action} onClick={() => { setLoadState('loading'); setLoadAttempt(n => n + 1) }}>Retry settings</button>
-      </> : saved ? <dl className={styles.summary}>
-        <dt>To</dt><dd>{saved.to}</dd>
-        <dt>CC</dt><dd>{saved.cc.join(', ') || 'None'}</dd>
-        <dt>Daily schedules (PHT)</dt><dd>{saved.schedules.join(' · ')}</dd>
-        <dt>Important-news alerts</dt><dd>{saved.alerts ? 'On · To only' : 'Off'}</dd>
-      </dl> : legacy.to ? <p>Previous browser settings found. Click <strong>+</strong> to review and save them to MarketDesk.</p> : <p>Use <strong>+</strong> to set the main recipient, optional CCs, and daily send times.</p>}
+      </> : <>
+        {!saved && (legacy.to ? <p>Previous browser settings found. Click <strong>+</strong> to review and save them to MarketDesk.</p> : <p>Use <strong>+</strong> to set the main recipient, optional CCs, and daily send times.</p>)}
+        <dl className={styles.summary}>
+          {saved && <>
+            <dt>To</dt><dd>{saved.to}</dd>
+            <dt>CC</dt><dd>{saved.cc.join(', ') || 'None'}</dd>
+            <dt>Daily schedules (PHT)</dt><dd>{saved.schedules.join(' · ')}</dd>
+            <dt>Important-news alerts</dt><dd>{saved.alerts ? 'On · To only' : 'Off'}</dd>
+          </>}
+          <dt>Facebook Pages</dt>
+          <dd className={styles.pageSummary}>{saved?.facebookPages.length || 'None saved'}
+            <button type="button" className={styles.info} aria-label="View saved Facebook Pages" title="View saved Facebook Pages" aria-haspopup="dialog" onClick={() => pageList.current?.showModal()}><span aria-hidden="true">ⓘ</span></button>
+          </dd>
+        </dl>
+      </>}
       <p><strong>Portfolio watchlist:</strong> {portfolioError ? 'Could not load Overview holdings.' : !holdings ? 'Loading Overview holdings…' : symbols.join(', ') || 'No open holdings. Code will include general market coverage only.'}</p>
       <p className={shared.small}>Only ticker symbols go into the code, not share counts or balances. Generate again after your holdings or settings change.</p>
       <div className={styles.actions}>
@@ -182,6 +192,17 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
     </dialog>
 
     <EmailScope dialog={scope} saved={saved} symbols={symbols} />
+    <dialog ref={pageList} className={`${styles.modal} ${styles.scopeModal} ${styles.pageListModal}`} aria-labelledby="emailer-page-list">
+      <div className={`${styles.form} ${styles.scopeBody}`}>
+        <header className={styles.header}><h2 id="emailer-page-list">Saved Facebook Pages</h2><button type="button" className={shared.action} onClick={() => pageList.current?.close()}>Close</button></header>
+        {saved?.facebookPages.length ? <ul className={styles.savedPages}>
+          {saved.facebookPages.map(({name, url}) => <li key={url}>
+            {name && <strong>{name}</strong>}
+            <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+          </li>)}
+        </ul> : <p>No Facebook Pages saved yet.</p>}
+      </div>
+    </dialog>
     <dialog ref={output} className={styles.modal} aria-labelledby="emailer-code">
       <div className={styles.form}>
         <header className={styles.header}><h2 id="emailer-code">Get Apps Script code</h2><button type="button" className={shared.action} onClick={() => output.current?.close()}>Close</button></header>

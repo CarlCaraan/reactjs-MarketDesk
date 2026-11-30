@@ -25,6 +25,25 @@ test('exports validated extra Facebook pages and ignores mismatched timelines', 
   assert.equal(vm.runInContext("extraFacebookPost_(fixture.replace('123456', '654321'), new Date(1700000001000), '', MARKETDESK.facebookPages[0].url)", context), null)
 })
 
+test('fetches and renders only manually configured Facebook Pages', () => {
+  for (const facebookPages of [[], [{name:'Market Research',url:'https://www.facebook.com/market.research'}]]) {
+    const fetched = []
+    const context = vm.createContext({console:{log(){},warn(){}}, fetched, UrlFetchApp:{fetch:()=>({getResponseCode:()=>503})}})
+    const email = vm.runInContext(generateScript(template(), {...draft,facebookPages}, []) + `
+      readQuotes_ = () => [];
+      cachedCalendar_ = () => [];
+      readFacebookPage_ = page => { fetched.push(page); return null; };
+      const now = new Date('2026-11-30T00:00:00Z');
+      buildDigest_(readFeeds_(now), now, true);`, context)
+    assert.deepEqual(fetched, facebookPages.map(page=>page.url))
+    for (const body of [email.body,email.htmlBody]) {
+      assert.equal(body.includes('From Facebook'), facebookPages.length > 0)
+      assert.doesNotMatch(body, /Nates|61586359682286/i)
+      for (const page of facebookPages) assert.ok(body.includes(page.name) && body.includes(page.url))
+    }
+  }
+})
+
 test('uses unique open holdings, not sold symbols or quantities', () => {
   assert.deepEqual(holdingSymbols([{symbol:'VTI',shares:'0.2'}, {symbol:'TTWO',shares:'1'}, {symbol:'VTI',shares:'2'}, {symbol:'QQQM',shares:'0.1'}, {symbol:'SOLD',shares:'0'}]), ['QQQM','TTWO','VTI'])
 })

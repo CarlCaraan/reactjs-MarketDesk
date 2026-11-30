@@ -9,7 +9,7 @@ const sections = [
   ['Top stories', 'Up to 3 headlines from the past 72 hours, with originals, Tagalog translations when available, links, and why they matter.'],
   ['Portfolio watchlist', 'Tickers from Overview → Share balances: closing prices, percent changes, source links, and up to one related headline. No shares, balances, or P&L.'],
   ['Research ideas', 'Up to one ETF and one stock with notable price moves or upcoming earnings. Not buy recommendations.'],
-  ['From Facebook', 'Short excerpts from verified, relevant posts on public Facebook Pages, with source links. Opinion, not news.'],
+  ['From Facebook', 'Only Pages you add. Includes verified public excerpts with source links when available. Opinion, not news.'],
   ['Coming up', 'Upcoming earnings, GDP and PCE releases, and NYSE holidays or early closes, when available.'],
 ] as const
 

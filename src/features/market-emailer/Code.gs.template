@@ -4,9 +4,6 @@ const BRIEF = Object.freeze({
   ...MARKETDESK,
   zone: 'Asia/Manila',
   name: 'Daily US Market Briefing',
-  natesId: '61586359682286',
-  natesPage: 'https://www.facebook.com/profile.php?id=61586359682286',
-  natesVerifiedPosts: {'1795321879':{url:'https://www.facebook.com/permalink.php?story_fbid=pfbid04CDpGkYhz2wvnaAFDmQ8XgUhG78BNigorzSEGTEFBTqMyVdXaXEChuDzmWmiqYEjl&id=61586359682286',summary:'Para kay Nates, posibleng pagkakataon ang pagbaba ng S&P 500 para sa mga wala pang exposure dito.'}},
   feeds: [
     {name:'CNBC Markets', group:'market', url:'https://www.cnbc.com/id/10000664/device/rss/rss.html'},
     {name:'Google News (markets)', group:'market', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(Wall Street OR S&P 500 OR Nasdaq) (site:reuters.com OR site:apnews.com OR site:cnbc.com OR site:finance.yahoo.com OR site:marketwatch.com) when:3d') + '&hl=en-US&gl=US&ceid=US:en'},
@@ -96,8 +93,7 @@ function extraFacebookPost_(markup, now, lastKey, page) {
     const excerpt = sample.length > 235 ? sample.slice(0,230).replace(/\s+\S*$/, '') + '…' : sample;
     const exact = sourceLinks(item).find(link => fromSlug(link) ||
       new RegExp('^https://(?:www[.]|m[.])?facebook[.]com/(?:' + id + '/(?:posts|photos|videos)/|permalink[.]php[?](?:[^#]*&)?id=' + id + '(?:&|$))', 'i').test(link));
-    const known = id === BRIEF.natesId ? BRIEF.natesVerifiedPosts[String(key)] : null;
-    return {name, key:String(key), date:petsa_(new Date(time)), text:excerpt, summary:known?.summary || '', url:exact || known?.url || page};
+    return {name, key:String(key), date:petsa_(new Date(time)), text:excerpt, url:exact || page};
   }
   return null;
 }
@@ -269,16 +265,6 @@ function buildDigest_(news, now, isTest) {
   const info = x => x.source + ' · ' + petsa_(new Date(x.time)) + ' PHT';
   const textItems = rows => rows.map(x => '• ' + x.salin + (x.salin !== x.title ? '\n  Orihinal: ' + x.title : '') + '\n  ' + info(x) + '\n  ' + x.link).join('\n\n');
   const htmlItems = rows => '<ul style="padding-left:20px">' + rows.map(x => '<li style="margin:0 0 14px"><a href="' + html_(x.link) + '">' + html_(x.salin) + '</a>' + (x.salin !== x.title ? '<br><span style="font-size:13px">Orihinal: ' + html_(x.title) + '</span>' : '') + '<br><span style="font-size:13px;color:#495769">' + html_(info(x)) + '</span></li>').join('') + '</ul>';
-  const n = news.nates;
-  const natesTitle = 'Mula sa Facebook: Nates';
-  const natesNote = n ? 'Opinyon ni Nates · sipi mula sa pampublikong post · ' + n.date + ' PHT' : 'Walang bagong pampublikong post na napatunayan para sa edisyong ito.';
-  const natesCaution = 'Pananaw ito ng gumawa ng post, hindi balita o rekomendasyon.';
-  const natesUrl = (n && cleanLink_(n.url)) || BRIEF.natesPage;
-  const natesLinkLabel = natesUrl === BRIEF.natesPage ? 'Pahinang Facebook ni Nates' : 'Orihinal na post ni Nates';
-  const natesText = natesNote + (n ? '\n' + (n.summary ? n.summary+'\n' : '') + '“' + n.text + '”\n' + natesCaution : '') + '\n' + natesLinkLabel + ': ' + natesUrl;
-  const natesHtml = '<h2>From Facebook — ' + natesTitle + '</h2><p>' + html_(natesNote) + '</p>' +
-    (n ? (n.summary?'<p>'+html_(n.summary)+'</p>':'') + '<blockquote>' + html_(n.text) + '</blockquote><p>' + natesCaution + '</p>' : '') +
-    '<p><a href="' + html_(natesUrl) + '">' + natesLinkLabel + '</a></p>';
   const extraFacebookText = (news.facebook || []).map(({page,name,post}) =>
     post ? post.name + ' · Opinyon · ' + post.date + ' PHT\n“' + post.text + '”\n' + post.url
       : 'Walang nakumpirmang pampublikong post: ' + (name ? name + ' — ' : '') + page).join('\n\n');
@@ -313,20 +299,20 @@ function buildDigest_(news, now, isTest) {
   const storiesText = stories.map(x=>textItems([x])+ (x.extra?'\nAyon sa pinagmulan: '+x.extra:'')+'\nBakit mahalaga / dapat bantayan: '+x.why).join('\n\n');
   const storiesHtml = stories.map(x=>htmlItems([x])+(x.extra?'<p><strong>Ayon sa pinagmulan:</strong> '+html_(x.extra)+'</p>':'')+'<p><strong>Bakit mahalaga / dapat bantayan:</strong> '+html_(x.why)+'</p>').join('');
   const watchContext = 'Ang mga ticker ay mula sa open share balances sa MarketDesk noong ginawa ang code. Ang mga ideya sa ibaba ay hiwalay sa portfolio.';
-  const body = [subject,caption,'The big picture',big,'Market snapshot',index.map(quoteLine).join('\n')||'Walang nakumpirmang index close.','Top stories',storiesText||noMarket,watchTitle,holdings.map(quoteLine).join('\n')||'Walang nakumpirmang portfolio ticker close.',watchContext,textItems(watch)||noWatch,watchLinks.map(([n,u])=>n+': '+u).join('\n'),ideasTitle,ideasText,'From Facebook — '+natesTitle,natesText,extraFacebookText,'Abangan',eventsText||'Walang nakumpirmang iskedyul mula sa mga nakuhang datos.',calendarLinks,failed].filter(Boolean).join('\n\n');
+  const body = [subject,caption,'The big picture',big,'Market snapshot',index.map(quoteLine).join('\n')||'Walang nakumpirmang index close.','Top stories',storiesText||noMarket,watchTitle,holdings.map(quoteLine).join('\n')||'Walang nakumpirmang portfolio ticker close.',watchContext,textItems(watch)||noWatch,watchLinks.map(([n,u])=>n+': '+u).join('\n'),ideasTitle,ideasText,extraFacebookText && 'From Facebook',extraFacebookText,'Abangan',eventsText||'Walang nakumpirmang iskedyul mula sa mga nakuhang datos.',calendarLinks,failed].filter(Boolean).join('\n\n');
   const htmlBody = '<div lang="fil" style="max-width:640px;margin:auto;color:#182a3e;font:16px/1.55 Arial,sans-serif">' +
     '<div style="background:#10243a;color:white;border-radius:12px;padding:22px"><h1 style="font-size:26px;margin:0">' + html_(BRIEF.name) + '</h1><p style="margin:6px 0 0">' + html_((isTest ? 'PAGSUBOK · ' : '') + petsa_(now) + ' · Oras sa Pilipinas') + '</p></div>' +
     '<p>' + html_(caption) + '</p><h2>The big picture</h2><p>'+html_(big)+'</p><h2>Market snapshot</h2>'+quoteTable(index)+
     '<h2>Top stories — Mga balita sa stock market ng U.S.</h2>'+(storiesHtml||'<p>'+html_(noMarket)+'</p>')+
     '<h2>'+html_(watchTitle)+'</h2>'+quoteTable(holdings)+'<p>'+html_(watchContext)+'</p>'+(watch.length?htmlItems(watch):'<p>'+html_(noWatch)+'</p>')+
-    '<p>Tingnan ang presyo: '+watchLinks.map(([n,u])=>'<a href="'+u+'">'+n+'</a>').join(' · ')+'</p>'+ideasHtml+natesHtml+extraFacebookHtml+
+    '<p>Tingnan ang presyo: '+watchLinks.map(([n,u])=>'<a href="'+u+'">'+n+'</a>').join(' · ')+'</p>'+ideasHtml+(extraFacebookHtml ? '<h2>From Facebook</h2>'+extraFacebookHtml : '')+
     '<h2>Abangan</h2>'+eventsHtml+'<p>Mga kalendaryo: <a href="'+BEA+'">BEA</a> · <a href="'+NASDAQ+'">Nasdaq</a> · <a href="'+NYSE+'">NYSE</a></p>'+
     (failed ? '<p>' + html_(failed) + '</p>' : '') + '</div>';
   return {to:BRIEF.recipient, subject, body, htmlBody, name:BRIEF.name};
 }
 
-function readFeeds_(now, lastNatesKey, properties) {
-  const news = {market:[], watch:[], failed:[], nates:null};
+function readFeeds_(now, properties) {
+  const news = {market:[], watch:[], failed:[]};
   const topical = /\b(wall street|stock|stocks|equity|equities|s&p|nasdaq|dow|fed|pce|inflation|earnings|treasur(?:y|ies))\b/i;
   for (const feed of BRIEF.feeds) {
     try {
@@ -353,8 +339,7 @@ function readFeeds_(now, lastNatesKey, properties) {
   if (now) {
     news.quotes=timed_('closing prices sa Yahoo Finance',()=>readQuotes_(now));
     news.events=timed_('nakaimbak na kalendaryo (walang live request)',()=>cachedCalendar_(now));
-    news.nates=timed_('pampublikong Facebook page ni Nates',()=>readFacebookPage_(BRIEF.natesPage,now,lastNatesKey));
-    news.facebook=MARKETDESK.facebookPages.filter(({url})=>url!==BRIEF.natesPage).map(({url:page,name})=>({
+    news.facebook=MARKETDESK.facebookPages.map(({url:page,name})=>({
       page, name, post:readFacebookPage_(page,now,properties?.getProperty('marketDeskFacebookLast:' + page))
     }));
   }
@@ -385,7 +370,7 @@ function testEmailConnection() {
 
 function sendTestEmail() {
   const now = new Date();
-  const news=timed_('pagkuha ng datos',()=>readFeeds_(now,''));
+  const news=timed_('pagkuha ng datos',()=>readFeeds_(now));
   const email=timed_('pagsasalin at pagbuo ng briefing',()=>buildDigest_(news,now,true));
   timed_('pagpapadala sa Gmail',()=>MailApp.sendEmail(email));
   console.log('Tingnan ang Gmail para sa test email.');
@@ -400,11 +385,10 @@ function sendScheduledBriefing_(edition) {
     const properties = PropertiesService.getScriptProperties();
     const sentKey = 'marketDigestLastSentManilaDate:' + edition;
     if (properties.getProperty(sentKey) === today) return;
-    const news = timed_('pagkuha ng datos',()=>readFeeds_(now,properties.getProperty('marketDigestLastNatesPostKey'),properties));
+    const news = timed_('pagkuha ng datos',()=>readFeeds_(now,properties));
     const email = timed_('pagsasalin at pagbuo ng briefing',()=>buildDigest_(news,now,false));
     timed_('pagpapadala sa Gmail',()=>MailApp.sendEmail(BRIEF.dailyCc ? {...email,cc:BRIEF.dailyCc} : email));
     properties.setProperty(sentKey, today);
-    if (news.nates) properties.setProperty('marketDigestLastNatesPostKey',news.nates.key);
     for (const {page,post} of news.facebook || []) if (post) properties.setProperty('marketDeskFacebookLast:' + page, post.key);
   } finally {
     lock.releaseLock();
@@ -500,7 +484,7 @@ function checkImportantNews() {
     const lastSentAt = Number(props.getProperty('newsAlertLastSentAt') || 0);
     const remembered = JSON.parse(props.getProperty('newsAlertSentKeys') || '[]');
     const sentKeys = new Set(Array.isArray(remembered) ? remembered : []);
-    const news = timed_('pagsuri ng bagong balita', () => readFeeds_(null, ''));
+    const news = timed_('pagsuri ng bagong balita', () => readFeeds_());
     const stories = importantFreshStories_(news, now, sentKeys);
     if (!stories.length) return;
 

@@ -14,6 +14,8 @@
 .summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .75rem; margin-block: .65rem; }
 .summary dt { font-weight: 650; }
 .summary dd { margin: 0; overflow-wrap: anywhere; }
+.pageSummary { display: flex; align-items: center; gap: .15rem; }
+.summary:has(.pageSummary) { align-items: center; }
 .modal { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 1rem), 44rem); max-height: 90dvh; overflow: auto; padding: 1rem; border: 1px solid var(--rule); border-radius: .5rem; color: var(--ink); background: var(--glass), var(--paper); }
 .modal::backdrop { background: rgb(0 0 0 / .4); }
 .drawer { --drawer-width: 25rem; }
@@ -59,6 +61,10 @@
 .scopeBody p { margin: 0; }
 .scopeBody .summary { margin-block: .15rem; gap: .15rem .65rem; }
 .scopeBody li { margin-block: .1rem; }
+.pageListModal { width: min(calc(100% - 1rem), 25rem); }
+.savedPages li { display: grid; gap: .12rem; padding-block: .35rem; border-top: 1px solid var(--rule); }
+.savedPages a { color: var(--muted); text-decoration: underline; }
+.info:focus-visible, .savedPages a:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
 @media (max-width: 900px) {
   .edgeAnchor { display: none; }
   .inline { display: inline-flex; align-items: center; }
