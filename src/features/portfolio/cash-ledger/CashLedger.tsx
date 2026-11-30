@@ -187,6 +187,7 @@ export function CashLedger({ target, hidden, onSessionExpired }: { target: React
   const comparisonBase = withdrawnUsd > 0n ? 'net contributions' : 'deposits'
   const withdrawDisabled = withdrawals === null || !!withdrawalError || savingValue || busy
   const recordName = isWithdrawal ? 'withdrawal' : 'deposit'
+  const canApplyWithdrawal = Boolean(savedValue && (savedValue.currency === 'USD' || fx))
   const addDisabled = rows === null || !!loadError
   return <>
   {/* Ito ang vertical anchor ng desktop +, kapantay ng top ng target card. */}
@@ -276,8 +277,8 @@ export function CashLedger({ target, hidden, onSessionExpired }: { target: React
             <label>Amount ({isWithdrawal ? 'USD' : 'PHP'})<input name="amount" type="number" inputMode="decimal" required min="0.01" max="1000000000" step="0.01" defaultValue={isWithdrawal ? selected?.amount_usd : selected && 'amount_php' in selected ? selected.amount_php : undefined} /></label>
           </div>
           {isWithdrawal && !selected && <div>
-            <label className={ui.applyValue}><input type="checkbox" name="apply-to-value" disabled={!savedValue || (savedValue.currency === 'PHP' && !fx)} aria-describedby="apply-withdrawal-help" />Apply to Go Trade Current Value?</label>
-            <p id="apply-withdrawal-help">{!savedValue ? 'Save a current account value first.' : savedValue.currency === 'PHP' && !fx ? 'A USD/PHP reference rate is required to update your saved PHP value.' : `Deduct once from your saved ${savedValue.currency} value, only if it does not already reflect this withdrawal.`}</p>
+            <label className={ui.applyValue}><input type="checkbox" name="apply-to-value" defaultChecked={canApplyWithdrawal} disabled={!canApplyWithdrawal} aria-describedby="apply-withdrawal-help" />Apply to Go Trade Current Value?</label>
+            <p id="apply-withdrawal-help">{!savedValue ? 'Save a current account value first.' : !canApplyWithdrawal ? 'A USD/PHP reference rate is required to update your saved PHP value.' : `Deducts from your saved ${savedValue.currency} value when you save. Uncheck if that value already includes this withdrawal.`}</p>
           </div>}
           <p>{isWithdrawal ? 'Record a completed withdrawal. This does not move money from Gotrade.' : 'USD is estimated using the deposit date or the closest earlier Frankfurter reference rate.'}</p>
         </>}
