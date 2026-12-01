@@ -1,11 +1,11 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import plusle from '../../assets/plusle-pixel.png'
 import compact from '../workspace/CompactDrawer.module.css'
 import edge from '../workspace/EdgeActions.module.css'
 import shared from '../workspace/Workspace.module.css'
 import styles from './WatchlistPage.module.css'
 
-const limit = 25
+const limit = 3
 type Props = { symbols: string[] | null; error: string; retry: () => void; save: (symbols: string[]) => Promise<void> }
 
 function isBackdrop(event: MouseEvent<HTMLDialogElement>) {
@@ -18,13 +18,32 @@ function isBackdrop(event: MouseEvent<HTMLDialogElement>) {
 export function WatchlistPage({ symbols, error, retry, save }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pressedBackdrop = useRef(false)
+  const limitTimer = useRef<number | null>(null)
   const [target, setTarget] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [value, setValue] = useState('')
   const [notice, setNotice] = useState('')
+  const [limitPrompt, setLimitPrompt] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  useEffect(() => () => {
+    if (limitTimer.current !== null) window.clearTimeout(limitTimer.current)
+  }, [])
+
   function open(symbol: string | null = null, remove = false) {
+    if (limitTimer.current !== null) {
+      window.clearTimeout(limitTimer.current)
+      limitTimer.current = null
+    }
+    if (!symbol && symbols && symbols.length >= limit) {
+      setLimitPrompt(true)
+      limitTimer.current = window.setTimeout(() => {
+        setLimitPrompt(false)
+        limitTimer.current = null
+      }, 4000)
+      return
+    }
+    setLimitPrompt(false)
     pressedBackdrop.current = false
     setTarget(symbol)
     setDeleting(remove)
@@ -58,7 +77,7 @@ export function WatchlistPage({ symbols, error, retry, save }: Props) {
   }
 
   const title = deleting ? 'Delete ticker' : target ? 'Edit ticker' : 'Add tickers'
-  const addDisabled = !symbols || symbols.length >= limit
+  const addDisabled = !symbols
   return <>
     <div className={edge.edgeAnchor}><div className={edge.edgeActions}>
       <button type="button" className={`${shared.action} ${edge.add} ${edge.edgeAdd}`} aria-label="Add tickers" title="Add tickers" disabled={addDisabled} onClick={() => open()}>
@@ -72,6 +91,8 @@ export function WatchlistPage({ symbols, error, retry, save }: Props) {
         <span aria-hidden="true">+</span>Add tickers
       </button>
     </div>
+    {symbols && <p className={shared.small}>{symbols.length} / {limit} tickers</p>}
+    {limitPrompt && <p className={shared.small} role="alert">Maximum {limit} tickers. Delete one to add another, or edit an existing ticker.</p>}
     {error ? <p role="status">{error} <button type="button" className={shared.action} onClick={retry}>Retry</button></p> : !symbols ? <p role="status">Loading saved tickers…</p> :
       !symbols.length ? <p>No tickers yet. Add stocks you want to follow in your briefing.</p> :
       <ul className={styles.list}>{symbols.map(symbol => <li key={symbol}>
@@ -97,7 +118,7 @@ export function WatchlistPage({ symbols, error, retry, save }: Props) {
           <button className={shared.action} type="button" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button></div>
         {deleting ? <p>Remove <strong>{target}</strong> from Your Watchlist? This won’t change your holdings.</p> :
           <label>{target ? 'Ticker' : 'Tickers'}<input value={value} onChange={event => setValue(event.target.value)} maxLength={target ? 15 : 400}
-            placeholder={target ? 'NVDA' : 'SNDK, NVDA, AAPL, AMD, MSFT, VOO'} autoComplete="off" spellCheck={false} required disabled={saving} /></label>}
+            placeholder={target ? 'NVDA' : 'SNDK, NVDA, AAPL'} autoComplete="off" spellCheck={false} required disabled={saving} /></label>}
         {notice && <p role="alert">{notice}</p>}
         <button className={shared.action} type="submit" disabled={saving}>{saving ? 'Saving…' : deleting ? 'Delete ticker' : 'Save'}</button>
       </form>
