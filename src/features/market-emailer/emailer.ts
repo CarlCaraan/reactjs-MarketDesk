@@ -57,7 +57,7 @@ export function readDraft(): Draft {
   return emptyDraft
 }
 
-export function generateScript(template: string, input: Draft, holdings: string[]) {
+export function generateScript(template: string, input: Draft, holdings: string[], watchlist: string[] = []) {
   const draft = parseDraft(input)
   const symbols = [...new Set(holdings.filter(isSymbol))].sort()
   const schedules = draft.schedules.map(time => {
@@ -65,7 +65,9 @@ export function generateScript(template: string, input: Draft, holdings: string[
     return { handler: `marketDeskBrief_${time.replace(':', '')}`, time, hour, minute }
   })
   // JSON ang ginagamit para data ang inputs, hindi executable na JavaScript.
-  const config = { recipient: draft.to, dailyCc: draft.cc.join(','), symbols, schedules, newsAlerts: draft.alerts, facebookPages: draft.facebookPages }
+  const config = { recipient: draft.to, dailyCc: draft.cc.join(','), symbols,
+    watchlist: [...new Set(watchlist.map(s => s.trim().toUpperCase()).filter(isSymbol))].sort(),
+    schedules, newsAlerts: draft.alerts, facebookPages: draft.facebookPages }
   return template.replace('/* MARKETDESK_CONFIG */', () => JSON.stringify(config, null, 2)) + '\n' +
     schedules.map(({handler, time}) => `function ${handler}() { sendScheduledBriefing_(${JSON.stringify(time)}); }`).join('\n') + '\n'
 }

@@ -1,0 +1,11 @@
+.add { display: inline-flex; align-items: center; gap: .4rem; }
+.add > span[aria-hidden='true'] { font-size: 1.4rem; line-height: 1; }
+.edgeSprite { flex: none; image-rendering: pixelated; pointer-events: none; }
+.edgeAnchor { display: none; }
+@media (min-width: 1360px) {
+  .edgeAnchor { display: block; height: 0; }
+  /* Auto block inset aligns the button to the next card; only the right edge is pinned. */
+  .edgeActions { position: fixed; z-index: 1; inset-inline-end: 0; display: grid; gap: .3rem; }
+  .edgeAdd { justify-content: center; min-width: 44px; border-start-end-radius: 0; border-end-end-radius: 0; }
+  .inlineAdd { display: none; }
+}

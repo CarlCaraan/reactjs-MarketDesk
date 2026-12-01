@@ -25,6 +25,64 @@ test('exports validated extra Facebook pages and ignores mismatched timelines', 
   assert.equal(vm.runInContext("extraFacebookPost_(fixture.replace('123456', '654321'), new Date(1700000001000), '', MARKETDESK.facebookPages[0].url)", context), null)
 })
 
+test('accepts public market news without opinion keywords or a post permalink', () => {
+  const page = 'https://www.facebook.com/research.page'
+  const anchor = '<a href="https://www.facebook.com/Research.Page?ref=embed_page" target="_blank"></a>'
+  const timeline = JSON.stringify({pageID:'123456', pageName:'Research Page', timelinePosts:[
+    {createdTime:1700000001,message:'The Nasdaq opened higher. Sign up for our trading group.'},
+    {createdTime:1700000000,message:'The Nasdaq closed higher as Treasury yields fell.'},
+  ],pluginHeight:500})
+  const context = vm.createContext({console, page, timeline, anchor})
+  vm.runInContext(generateScript(template(), draft, []), context)
+  const pick = (markup, last = 0) => vm.runInContext(`extraFacebookPost_(${markup}, new Date(1700000002000), ${last}, page)`, context)
+  assert.equal(pick('anchor + timeline')?.text, 'The Nasdaq closed higher as Treasury yields fell.')
+  assert.equal(pick('anchor + timeline')?.url, page)
+  assert.equal(pick("anchor.replace('www.facebook.com', 'web.facebook.com') + timeline")?.url, page)
+  assert.equal(pick("anchor.replace('www.facebook.com', 'web.facebook.com.example.org') + timeline"), null)
+  assert.equal(pick('timeline'), null)
+  assert.equal(pick("anchor.replace('Research.Page', 'Other.Page') + timeline"), null)
+  assert.equal(pick('anchor + timeline', 1700000000), null)
+  assert.equal(vm.runInContext("extraFacebookPost_(timeline, new Date(1700000002000), '', 'https://www.facebook.com/profile.php?id=123456')?.url", context), 'https://www.facebook.com/profile.php?id=123456')
+})
+
+test('Facebook connection check distinguishes fetch and parser failures without sending mail', () => {
+  const messages = []
+  const context = vm.createContext({
+    console: {log: message => messages.push(message)},
+    UrlFetchApp: {fetch: url => ({
+      getResponseCode: () => url.includes('blockedpage') ? 403 : 200,
+      getContentText: () => 'No timeline here',
+    })},
+  })
+  vm.runInContext(generateScript(template(), {...draft, facebookPages: [
+    {name: 'Blocked', url: 'https://www.facebook.com/blockedpage'},
+    {name: 'Empty', url: 'https://www.facebook.com/emptypage'},
+  ]}, []), context)
+  vm.runInContext('testFacebookConnection()', context)
+  assert.deepEqual(messages, ['Facebook Page #1: HTTP 403', 'Facebook Page #2: No public timeline in response'])
+})
+
+test('follows only the Facebook Page plugin redirect for the same Page', () => {
+  const page = 'https://www.facebook.com/profile.php?id=123456'
+  const query = '?href=' + encodeURIComponent(page) + '&tabs=timeline'
+  const redirect = 'https://web.facebook.com/plugins/page.php' + query + '&_rdc=1&_rdr'
+  const markup = JSON.stringify({pageID:'123456',pageName:'Example',timelinePosts:[
+    {createdTime:1700000000,message:'The Nasdaq closed higher.'},
+  ],pluginHeight:500})
+  for (const [location, allowed] of [[redirect,true], [redirect.replace('web.facebook.com','web.facebook.com.example.org'),false], [redirect.replace('123456','654321'),false]]) {
+    const fetched = []
+    const context = vm.createContext({page, UrlFetchApp:{fetch(url, options){
+      fetched.push(url)
+      assert.equal(options.followRedirects, false)
+      return fetched.length === 1 ? {getResponseCode:()=>302,getAllHeaders:()=>({location})}
+        : {getResponseCode:()=>200,getContentText:()=>markup}
+    }}})
+    const post = vm.runInContext(generateScript(template(), draft, []) + '\nreadFacebookPage_(page,new Date(1700000001000),null)', context)
+    assert.equal(post?.text, allowed ? 'The Nasdaq closed higher.' : undefined)
+    assert.deepEqual(fetched, ['https://www.facebook.com/plugins/page.php' + query, ...(allowed ? [redirect] : [])])
+  }
+})
+
 test('fetches and renders only manually configured Facebook Pages', () => {
   for (const facebookPages of [[], [{name:'Market Research',url:'https://www.facebook.com/market.research'}]]) {
     const fetched = []
@@ -42,6 +100,30 @@ test('fetches and renders only manually configured Facebook Pages', () => {
       for (const page of facebookPages) assert.ok(body.includes(page.name) && body.includes(page.url))
     }
   }
+})
+
+test('sends holdings and your watchlist separately with one data lookup per ticker', () => {
+  const sent = []
+  const properties = new Map()
+  const context = vm.createContext({console, MailApp:{sendEmail: email=>sent.push(email)},
+    LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+    PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties.get(key),setProperty:(key,value)=>properties.set(key,value)})}})
+  const code = generateScript(template(), draft, ['SNDK','VTI'], ['nvda','SNDK','NVDA'])
+  vm.runInContext(code + `
+    readFeeds_ = now => ({market:[], failed:[], events:[],
+      watch:[{title:'NVDA reports earnings', time:+now-1000, source:'Example',link:'https://example.com/news'}],
+      quotes:[{symbol:'NVDA', name:'NVDA', close:123.5, pct:1.5, date:'2026-11-30', kind:'core', url:'https://finance.yahoo.com/quote/NVDA/'}]});
+    sendTestEmail(); marketDeskBrief_0700();`, context)
+  assert.equal(sent.length, 2)
+  for (const body of sent.flatMap(email => [email.body,email.htmlBody])) {
+    assert.match(body, /Current Holdings \(SNDK, VTI\)/)
+    assert.match(body, /Your Watchlist \(NVDA, SNDK\)/)
+    assert.match(body, /finance.yahoo.com\/quote\/NVDA/)
+    assert.match(body, /\$123\.50/)
+    assert.match(body, /NVDA reports earnings/)
+  }
+  assert.equal(vm.runInContext("SERIES.filter(q=>q.symbol==='NVDA').length",context),1)
+  assert.match(vm.runInContext("decodeURIComponent(BRIEF.feeds.find(f=>f.group==='watch').url)",context),/NVDA,SNDK,VTI/)
 })
 
 test('uses unique open holdings, not sold symbols or quantities', () => {

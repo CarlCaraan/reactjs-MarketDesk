@@ -1,5 +1,6 @@
 /* Paste into a new Google Apps Script project as Code.gs. */
 const MARKETDESK = /* MARKETDESK_CONFIG */;
+const TRACKED = [...new Set([...MARKETDESK.symbols, ...(MARKETDESK.watchlist || [])])].sort();
 const BRIEF = Object.freeze({
   ...MARKETDESK,
   zone: 'Asia/Manila',
@@ -7,9 +8,9 @@ const BRIEF = Object.freeze({
   feeds: [
     {name:'CNBC Markets', group:'market', url:'https://www.cnbc.com/id/10000664/device/rss/rss.html'},
     {name:'Google News (markets)', group:'market', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(Wall Street OR S&P 500 OR Nasdaq) (site:reuters.com OR site:apnews.com OR site:cnbc.com OR site:finance.yahoo.com OR site:marketwatch.com) when:3d') + '&hl=en-US&gl=US&ceid=US:en'},
-    ...(MARKETDESK.symbols.length ? [
-      {name:'Yahoo Finance (Portfolio)', group:'watch', url:'https://feeds.finance.yahoo.com/rss/2.0/headline?s=' + encodeURIComponent(MARKETDESK.symbols.join(',')) + '&region=US&lang=en-US'},
-      {name:'Google News (Portfolio)', group:'watch', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(' + MARKETDESK.symbols.join(' OR ') + ') (stock OR ETF OR earnings) when:3d') + '&hl=en-US&gl=US&ceid=US:en'}
+    ...(TRACKED.length ? [
+      {name:'Yahoo Finance (Watchlist)', group:'watch', url:'https://feeds.finance.yahoo.com/rss/2.0/headline?s=' + encodeURIComponent(TRACKED.join(',')) + '&region=US&lang=en-US'},
+      {name:'Google News (Watchlist)', group:'watch', url:'https://news.google.com/rss/search?q=' + encodeURIComponent('(' + TRACKED.join(' OR ') + ') (stock OR ETF OR earnings) when:3d') + '&hl=en-US&gl=US&ceid=US:en'}
     ] : [])
   ]
 });
@@ -64,22 +65,25 @@ function tagalogTitle_(title) {
   }
 }
 
-function extraFacebookPost_(markup, now, lastKey, page) {
+function extraFacebookPost_(markup, now, lastKey, page, report = () => {}) {
+  const skip = reason => { report(reason); return null; };
   const props = /"pageID"\s*:\s*"(\d+)"\s*,\s*"pageName"\s*:\s*("(?:[^"\\]|\\.)*")[\s\S]*?"timelinePosts"\s*:\s*(\[[\s\S]*?\])\s*,\s*"pluginHeight"/.exec(markup);
-  if (!props) return null;
+  if (!props) return skip('No public timeline in response');
   const [, id, encodedName, encodedPosts] = props;
-  const slug = page.split('/').pop();
+  const slug = page.split('/').pop().toLowerCase();
   const expectedId = /^(?:profile\.php\?id=)?(\d+)$/.exec(slug)?.[1];
-  if (expectedId && id !== expectedId) return null;
+  if (expectedId && id !== expectedId) return skip('Timeline Page identity does not match');
   const posts = JSON.parse(encodedPosts);
   if (!Array.isArray(posts)) return null;
   const sourceLinks = item => [item.permalink,item.permalinkUrl,item.postUrl].map(cleanLink_);
   const fromSlug = link => /^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(link) && link.split('/')[3]?.toLowerCase() === slug && /\/(?:posts|photos|videos)\//i.test(link);
-  // For vanity URLs require a matching post URL before attributing the timeline.
-  if (!expectedId && !posts.some(item => sourceLinks(item).some(fromSlug))) return null;
+  // The plugin's rendered Page header can identify a vanity URL even when the
+  // timeline omits every permalink. Do not use the saved name or echoed query.
+  const headerLinks = Array.from(markup.matchAll(/<a\s+href="https:\/\/(?:www|web)\.facebook\.com\/([a-z0-9.]+)\/?\?ref=embed_page"[^>]*><\/a>/gi), match => match[1].toLowerCase());
+  const matchingHeader = headerLinks.length === 1 && headerLinks[0] === slug;
+  if (!expectedId && !matchingHeader && !posts.some(item => sourceLinks(item).some(fromSlug))) return skip('Timeline Page identity could not be confirmed');
   const name = JSON.parse(encodedName);
-  const topic = /\b(s\s*&\s*p\s*500|sp\s*500|us stocks?|nasdaq|dow|stock market|stocks?|etf|vti|qqqm|voo|nvidia|nvda|market)\b/i;
-  const opinion = /\b(i think|i might|in my|my view|opinion|sa tingin|sa palagay|mukhang|posibleng|buying opportunit|good opportunit|looks like|balak ko|para sa akin|maganda na bumili|bumili|dirt cheap|hold)\w*/i;
+  const topic = /\b(s\s*&\s*p\s*500|sp\s*500|nasdaq|dow|stocks?|etfs?|vti|qqqm|voo|nvidia|nvda|markets?|treasury yields?|fed rate|earnings|buy the dip)\b/i;
   const promo = /https?:|heygotrade\.com|t\.me\/|lagay mo|\bcircle\b|\breferral\b|\bsubscribe\b|\bjoin (the|our)\b|loob ng group|\bsign up\b/i;
   for (const item of posts.slice().sort((a,b) => Number(b.createdTime) - Number(a.createdTime))) {
     const key = Number(item.createdTime);
@@ -87,7 +91,7 @@ function extraFacebookPost_(markup, now, lastKey, page) {
     const age = +now - time;
     if (!Number.isSafeInteger(key) || key <= (Number(lastKey) || 0) || age < 0 || age > 72 * 3600000) continue;
     const parts = String(item.message || '').split(/\r?\n\s*\r?\n/).map(x => x.trim()).filter(Boolean);
-    const relevant = parts.filter(x => topic.test(x) && opinion.test(x) && !promo.test(x));
+    const relevant = parts.filter(x => topic.test(x) && !promo.test(x));
     if (!relevant.length) continue;
     const sample = relevant[0].replace(/\s+/g, ' ');
     const excerpt = sample.length > 235 ? sample.slice(0,230).replace(/\s+\S*$/, '') + '…' : sample;
@@ -95,25 +99,50 @@ function extraFacebookPost_(markup, now, lastKey, page) {
       new RegExp('^https://(?:www[.]|m[.])?facebook[.]com/(?:' + id + '/(?:posts|photos|videos)/|permalink[.]php[?](?:[^#]*&)?id=' + id + '(?:&|$))', 'i').test(link));
     return {name, key:String(key), date:petsa_(new Date(time)), text:excerpt, url:exact || page};
   }
-  return null;
+  return skip('No eligible market post in the last 72 hours');
 }
 
-function readFacebookPage_(page, now, lastKey) {
+function readFacebookPage_(page, now, lastKey, report = () => {}) {
   const url = 'https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent(page) + '&tabs=timeline';
   try {
-    const response = UrlFetchApp.fetch(url, {muteHttpExceptions:true,followRedirects:false,headers:{'User-Agent':'Mozilla/5.0'}});
-    if (response.getResponseCode() !== 200) throw new Error('HTTP ' + response.getResponseCode());
-    return extraFacebookPost_(response.getContentText(),now,lastKey,page);
-  } catch (e) {
-    console.warn('Hindi mabasa ang pampublikong Facebook timeline: ' + String(e.message || e));
+    const options = {muteHttpExceptions:true,followRedirects:false,headers:{'User-Agent':'Mozilla/5.0'}};
+    let response = UrlFetchApp.fetch(url, options);
+    if ([301,302,303,307,308].includes(response.getResponseCode())) {
+      // Facebook sometimes redirects its public embed to web.facebook.com.
+      // Follow one hop only, never to a different Page or outside the plugin.
+      const headers = response.getAllHeaders();
+      const location = headers[Object.keys(headers).find(key => key.toLowerCase() === 'location')];
+      const match = typeof location === 'string' && /^https:\/\/(?:www|web)\.facebook\.com\/plugins\/page\.php\?([^#]+)$/.exec(location);
+      const query = match ? match[1].split('&') : [];
+      const hrefs = query.filter(part => part.startsWith('href='));
+      if (hrefs.length === 1 && decodeURIComponent(hrefs[0].slice(5)) === page && query.includes('tabs=timeline')) {
+        response = UrlFetchApp.fetch(location, options);
+      }
+    }
+    const status = response.getResponseCode();
+    if (status !== 200) { report('HTTP ' + status); return null; }
+    const post = extraFacebookPost_(response.getContentText(),now,lastKey,page,report);
+    if (post) report('Public market post found');
+    return post;
+  } catch {
+    report('Could not fetch or parse the public timeline');
     return null;
   }
 }
 
+// Run from the Apps Script editor. No mail, trigger changes, or dedup writes.
+function testFacebookConnection() {
+  const now = new Date();
+  if (!MARKETDESK.facebookPages.length) console.log('No Facebook Pages configured');
+  MARKETDESK.facebookPages.forEach(({url}, index) => {
+    readFacebookPage_(url, now, null, status => console.log('Facebook Page #' + (index + 1) + ': ' + status));
+  });
+}
+
 const IDEA_ETFS = {SCHD:'Mga kumpanyang may dibidendo; bantayan kung iba ang galaw kumpara sa growth stocks.',IWM:'Maliliit na kumpanyang U.S.; bantayan ang epekto ng interest rates at gastos sa pangungutang.',SMH:'Semiconductor ETF; bantayan kung malawak ang galaw sa mga chipmaker.',XLV:'Healthcare ETF; bantayan kung iba ang galaw ng healthcare kumpara sa mas malawak na market.',XLE:'Energy ETF; bantayan kung kasabay ng energy stocks ang galaw ng langis.'};
 const IDEA_STOCKS = 'NVDA AMD AVGO AAPL MSFT AMZN GOOGL META DELL ADI HPE COST WMT'.split(' ');
-const SERIES = [{symbol:'^GSPC',name:'S&P 500'},{symbol:'^IXIC',name:'Nasdaq Composite'},{symbol:'^DJI',name:'Dow Jones'},...MARKETDESK.symbols.map(symbol=>({symbol,name:symbol,kind:'core'})),
-  ...Object.keys(IDEA_ETFS).filter(s=>!MARKETDESK.symbols.includes(s)).map(symbol=>({symbol,name:symbol,kind:'etf'})),...IDEA_STOCKS.filter(s=>!MARKETDESK.symbols.includes(s)).map(symbol=>({symbol,name:symbol,kind:'stock'}))];
+const SERIES = [{symbol:'^GSPC',name:'S&P 500'},{symbol:'^IXIC',name:'Nasdaq Composite'},{symbol:'^DJI',name:'Dow Jones'},...TRACKED.map(symbol=>({symbol,name:symbol,kind:'core'})),
+  ...Object.keys(IDEA_ETFS).filter(s=>!TRACKED.includes(s)).map(symbol=>({symbol,name:symbol,kind:'etf'})),...IDEA_STOCKS.filter(s=>!TRACKED.includes(s)).map(symbol=>({symbol,name:symbol,kind:'stock'}))];
 const BEA = 'https://www.bea.gov/news/schedule';
 const NYSE = 'https://www.nyse.com/markets/hours-calendars';
 const NASDAQ = 'https://www.nasdaq.com/market-activity/earnings';
@@ -253,23 +282,25 @@ function buildDigest_(news, now, isTest) {
   const watch = translate(select_(news.watch, now, 1, seen));
   const quotes = news.quotes || [];
   const index = quotes.filter(q=>q.symbol.startsWith('^'));
-  const holdings = quotes.filter(q=>q.kind==='core');
-  const watchTitle = 'Portfolio watchlist' + (MARKETDESK.symbols.length ? ' — ' + MARKETDESK.symbols.join(', ') : '');
+  const groups = [['Current Holdings', MARKETDESK.symbols], ['Your Watchlist', MARKETDESK.watchlist || []]].map(([label, symbols]) => ({
+    title: label + (symbols.length ? ' (' + symbols.join(', ') + ')' : ''),
+    rows: quotes.filter(q => symbols.includes(q.symbol)),
+    links: symbols.map(s => [s, 'https://finance.yahoo.com/quote/' + encodeURIComponent(s) + '/'])
+  }));
   const date = localDate_(now);
   const subject = BRIEF.name + (isTest ? ' — TEST' : '') + ' — ' + date;
   const caption = 'Mga presyo sa pagsasara, hindi live. Kasama ang petsa, pinagmulan at orihinal na pamagat. Hindi ito payo sa pamumuhunan.';
   const noMarket = 'Walang nakuhang bagong balita sa stock market mula sa mga pinagkukunan.';
-  const noWatch = MARKETDESK.symbols.length ? 'Walang bagong balita tungkol sa mga ticker na ito.' : 'Walang open holdings noong ginawa ang code.';
-  const watchLinks = MARKETDESK.symbols.map(s=>[s,'https://finance.yahoo.com/quote/'+encodeURIComponent(s)+'/']);
+  const noWatch = TRACKED.length ? 'Walang bagong balita tungkol sa mga ticker na ito.' : 'Walang naka-save na ticker noong ginawa ang code.';
   const failed = news.failed.length ? 'Mga pinagkunang hindi ma-access: ' + news.failed.join(', ') + '.' : '';
   const info = x => x.source + ' · ' + petsa_(new Date(x.time)) + ' PHT';
   const textItems = rows => rows.map(x => '• ' + x.salin + (x.salin !== x.title ? '\n  Orihinal: ' + x.title : '') + '\n  ' + info(x) + '\n  ' + x.link).join('\n\n');
   const htmlItems = rows => '<ul style="padding-left:20px">' + rows.map(x => '<li style="margin:0 0 14px"><a href="' + html_(x.link) + '">' + html_(x.salin) + '</a>' + (x.salin !== x.title ? '<br><span style="font-size:13px">Orihinal: ' + html_(x.title) + '</span>' : '') + '<br><span style="font-size:13px;color:#495769">' + html_(info(x)) + '</span></li>').join('') + '</ul>';
   const extraFacebookText = (news.facebook || []).map(({page,name,post}) =>
-    post ? post.name + ' · Opinyon · ' + post.date + ' PHT\n“' + post.text + '”\n' + post.url
+    post ? post.name + ' · Pampublikong post · ' + post.date + ' PHT\n“' + post.text + '”\n' + (post.url === page ? 'Facebook Page: ' : 'Facebook post: ') + post.url
       : 'Walang nakumpirmang pampublikong post: ' + (name ? name + ' — ' : '') + page).join('\n\n');
   const extraFacebookHtml = (news.facebook || []).map(({page,name,post}) => post
-    ? '<h3>' + html_(post.name) + '</h3><p>Opinyon · ' + html_(post.date) + ' PHT</p><blockquote>' + html_(post.text) + '</blockquote><p><a href="' + html_(post.url) + '">Pinagmulan sa Facebook</a></p>'
+    ? '<h3>' + html_(post.name) + '</h3><p>Pampublikong post · ' + html_(post.date) + ' PHT</p><blockquote>' + html_(post.text) + '</blockquote><p><a href="' + html_(post.url) + '">' + (post.url === page ? 'Facebook Page' : 'Facebook post') + '</a></p>'
     : '<p>Walang nakumpirmang pampublikong post: <a href="' + html_(page) + '">' + html_(name || page) + '</a></p>').join('');
   const pct = p => Number.isFinite(p) ? (p>0?'+':'')+p.toFixed(2)+'%' : '—';
   const cash = q => (q.symbol.startsWith('^')?'':'$') + q.close.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -298,14 +329,17 @@ function buildDigest_(news, now, isTest) {
   const stories = market.map(x=>({...x,extra:x.summary&&x.summary!==x.title?tagalogTitle_(x.summary):'',why:context(x.title)}));
   const storiesText = stories.map(x=>textItems([x])+ (x.extra?'\nAyon sa pinagmulan: '+x.extra:'')+'\nBakit mahalaga / dapat bantayan: '+x.why).join('\n\n');
   const storiesHtml = stories.map(x=>htmlItems([x])+(x.extra?'<p><strong>Ayon sa pinagmulan:</strong> '+html_(x.extra)+'</p>':'')+'<p><strong>Bakit mahalaga / dapat bantayan:</strong> '+html_(x.why)+'</p>').join('');
-  const watchContext = 'Ang mga ticker ay mula sa open share balances sa MarketDesk noong ginawa ang code. Ang mga ideya sa ibaba ay hiwalay sa portfolio.';
-  const body = [subject,caption,'The big picture',big,'Market snapshot',index.map(quoteLine).join('\n')||'Walang nakumpirmang index close.','Top stories',storiesText||noMarket,watchTitle,holdings.map(quoteLine).join('\n')||'Walang nakumpirmang portfolio ticker close.',watchContext,textItems(watch)||noWatch,watchLinks.map(([n,u])=>n+': '+u).join('\n'),ideasTitle,ideasText,extraFacebookText && 'From Facebook',extraFacebookText,'Abangan',eventsText||'Walang nakumpirmang iskedyul mula sa mga nakuhang datos.',calendarLinks,failed].filter(Boolean).join('\n\n');
+  const groupEmpty = g => g.links.length ? 'Walang nakumpirmang closing price.' : 'Walang ticker sa listahang ito.';
+  const groupText = groups.flatMap(g => [g.title, g.rows.map(quoteLine).join('\n') || groupEmpty(g), g.links.map(([n,u])=>n+': '+u).join('\n')]);
+  const groupHtml = groups.map(g => '<h3>'+html_(g.title)+'</h3>'+(g.rows.length?quoteTable(g.rows):'<p>'+groupEmpty(g)+'</p>')+
+    (g.links.length?'<p>Tingnan ang presyo: '+g.links.map(([n,u])=>'<a href="'+html_(u)+'">'+html_(n)+'</a>').join(' · ')+'</p>':'')).join('');
+  const body = [subject,caption,'The big picture',big,'Market snapshot',index.map(quoteLine).join('\n')||'Walang nakumpirmang index close.','Top stories',storiesText||noMarket,'Portfolio watchlist',...groupText,textItems(watch)||noWatch,ideasTitle,ideasText,extraFacebookText && 'From Facebook',extraFacebookText,'Abangan',eventsText||'Walang nakumpirmang iskedyul mula sa mga nakuhang datos.',calendarLinks,failed].filter(Boolean).join('\n\n');
   const htmlBody = '<div lang="fil" style="max-width:640px;margin:auto;color:#182a3e;font:16px/1.55 Arial,sans-serif">' +
     '<div style="background:#10243a;color:white;border-radius:12px;padding:22px"><h1 style="font-size:26px;margin:0">' + html_(BRIEF.name) + '</h1><p style="margin:6px 0 0">' + html_((isTest ? 'PAGSUBOK · ' : '') + petsa_(now) + ' · Oras sa Pilipinas') + '</p></div>' +
     '<p>' + html_(caption) + '</p><h2>The big picture</h2><p>'+html_(big)+'</p><h2>Market snapshot</h2>'+quoteTable(index)+
     '<h2>Top stories — Mga balita sa stock market ng U.S.</h2>'+(storiesHtml||'<p>'+html_(noMarket)+'</p>')+
-    '<h2>'+html_(watchTitle)+'</h2>'+quoteTable(holdings)+'<p>'+html_(watchContext)+'</p>'+(watch.length?htmlItems(watch):'<p>'+html_(noWatch)+'</p>')+
-    '<p>Tingnan ang presyo: '+watchLinks.map(([n,u])=>'<a href="'+u+'">'+n+'</a>').join(' · ')+'</p>'+ideasHtml+(extraFacebookHtml ? '<h2>From Facebook</h2>'+extraFacebookHtml : '')+
+    '<h2>Portfolio watchlist</h2>'+groupHtml+(watch.length?htmlItems(watch):'<p>'+html_(noWatch)+'</p>')+
+    ideasHtml+(extraFacebookHtml ? '<h2>From Facebook</h2>'+extraFacebookHtml : '')+
     '<h2>Abangan</h2>'+eventsHtml+'<p>Mga kalendaryo: <a href="'+BEA+'">BEA</a> · <a href="'+NASDAQ+'">Nasdaq</a> · <a href="'+NYSE+'">NYSE</a></p>'+
     (failed ? '<p>' + html_(failed) + '</p>' : '') + '</div>';
   return {to:BRIEF.recipient, subject, body, htmlBody, name:BRIEF.name};

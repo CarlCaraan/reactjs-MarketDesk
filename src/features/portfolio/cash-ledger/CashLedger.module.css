@@ -1,16 +1,11 @@
 .panel { margin-block-end: .7rem; }
 .heading, .actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.add { display: inline-flex; align-items: center; gap: .4rem; }
-.add > span[aria-hidden='true'] { font-size: 1.4rem; line-height: 1; }
-.edgeSprite { flex: none; image-rendering: pixelated; pointer-events: none; }
-.edgeAnchor { display: none; }
-@media (min-width: 1360px) {
-  .edgeAnchor { display: block; height: 0; }
-  /* Auto block inset uses the anchor position; only the right edge is pinned. */
-  .edgeActions { position: fixed; z-index: 1; inset-inline-end: 0; display: grid; gap: .3rem; }
-  .edgeAdd { justify-content: center; min-width: 44px; border-start-end-radius: 0; border-end-end-radius: 0; }
-  .inlineAdd { display: none; }
-}
+.add { composes: add from '../../workspace/EdgeActions.module.css'; }
+.edgeSprite { composes: edgeSprite from '../../workspace/EdgeActions.module.css'; }
+.edgeAnchor { composes: edgeAnchor from '../../workspace/EdgeActions.module.css'; }
+.edgeActions { composes: edgeActions from '../../workspace/EdgeActions.module.css'; }
+.edgeAdd { composes: edgeAdd from '../../workspace/EdgeActions.module.css'; }
+.inlineAdd { composes: inlineAdd from '../../workspace/EdgeActions.module.css'; }
 .rate { display: block; color: var(--muted); font-size: .72rem; }
 .actions button, .close { min-height: 44px; padding: 0 .4rem; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .comparison { margin-block-start: .65rem; padding-block-start: .5rem; border-top: 1px solid var(--rule); }

@@ -4,6 +4,8 @@ import pikachu from '../../assets/pikachu-pixel.svg'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { MarketPhaseBadge } from '../market/MarketPhaseBadge'
 import { MarketEmailer } from '../market-emailer/MarketEmailer'
+import { WatchlistPage } from '../watchlist/WatchlistPage'
+import { useWatchlist } from '../watchlist/useWatchlist'
 import { ChangePin } from '../settings/ChangePin'
 import { Overview } from '../overview/Overview'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
@@ -27,7 +29,6 @@ const primary = ['overview', 'portfolio', 'news', 'research'] as const
 const secondary = ['goals', 'emailer', 'settings'] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
 const emptyStates = {
-  news: ['No watchlist or headlines yet', 'This is where saved symbols, filings, and source links will appear.'],
   research: ['Research is not connected yet', 'This is where sourced AI reviews and risk notes will appear.'],
   goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
 } as const
@@ -48,6 +49,7 @@ function PortfolioEye({ hidden, onToggle }: { hidden: boolean; onToggle: () => v
 
 export function Workspace({ name, signingOut, signOutError, onSignOut, onSessionExpired, onPinChanged }: Props) {
   const [view, setView] = useState<View>('overview')
+  const watchlist = useWatchlist(onSessionExpired)
   // Display preference lang ito; hindi binabago ang data o access permissions.
   const [hideValue, setHideValue] = useState(() => {
     try { return localStorage.getItem(visibilityKey) === 'true' } catch { return false }
@@ -143,7 +145,8 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
                 {signOutError && <p role="status">{signOutError}</p>}
               </section>
             </div>
-          ) : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null} portfolioError={Boolean(portfolioError)} /> : view === 'portfolio' ? (<>
+          ) : view === 'news' ? <WatchlistPage {...watchlist} /> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}
+            portfolioError={Boolean(portfolioError)} watchlist={watchlist.symbols} watchlistError={watchlist.error} retryWatchlist={watchlist.retry} /> : view === 'portfolio' ? (<>
             <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
               hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh} />
           </>) : (

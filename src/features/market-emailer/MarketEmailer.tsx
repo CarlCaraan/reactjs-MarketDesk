@@ -13,7 +13,9 @@ import styles from './MarketEmailer.module.css'
 const appsScriptUrl = 'https://script.google.com'
 const settingsUrl = '/api/v1/market-emailer/settings'
 
-export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot['holdings'] | null; portfolioError: boolean }) {
+export function MarketEmailer({ holdings, portfolioError, watchlist, watchlistError, retryWatchlist }: {
+  holdings: Snapshot['holdings'] | null; portfolioError: boolean; watchlist: string[] | null; watchlistError: string; retryWatchlist: () => void
+}) {
   const [saved, setSaved] = useState<Draft | null>(null)
   const [legacy, setLegacy] = useState(readDraft)
   const [draft, setDraft] = useState(legacy)
@@ -83,9 +85,9 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
   }
 
   function getCode() {
-    if (!saved || !holdings || portfolioError) return
+    if (!saved || !holdings || portfolioError || !watchlist || watchlistError) return
     // Kinukuha ang ticker symbols sa parehong snapshot na ginagamit ng Overview.
-    setCode(generateScript(template, saved, symbols))
+    setCode(generateScript(template, saved, symbols, watchlist))
     setCopyStatus('')
     output.current?.showModal()
   }
@@ -146,10 +148,13 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
         </div>
         <div className={styles.scriptPanel}>
           <h3>Portfolio watchlist</h3>
-          <p>{portfolioError ? 'Could not load Overview holdings.' : !holdings ? 'Loading Overview holdings…' : symbols.join(', ') || 'No open holdings. Code will include general market coverage only.'}</p>
-          <p className={shared.small}>Updates automatically after reports are imported. To update scheduled emails, replace the saved Code.gs in Google Apps Script.</p>
+          <p><strong>Current Holdings:</strong> {portfolioError ? 'Could not load holdings.' : !holdings ? 'Loading…' : symbols.join(', ') || 'None'}</p>
+          <p><strong>Your Watchlist:</strong> {watchlistError || (watchlist ? watchlist.join(', ') || 'None' : 'Loading…')}
+            {watchlistError && <> <button className={shared.action} type="button" onClick={retryWatchlist}>Retry</button></>}
+          </p>
+          <p className={shared.small}>Updates after report imports or watchlist edits. To update scheduled emails, replace the saved Code.gs in Google Apps Script.</p>
           <div className={styles.actions}>
-            <button className={shared.action} type="button" onClick={getCode} disabled={!saved || !holdings || portfolioError}>Generate code</button>
+            <button className={shared.action} type="button" onClick={getCode} disabled={!saved || !holdings || portfolioError || !watchlist || Boolean(watchlistError)}>Generate code</button>
             {status && <span role="status">{status}</span>}
           </div>
         </div>
@@ -198,7 +203,7 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
       </form>
     </dialog>
 
-    <EmailScope dialog={scope} saved={saved} symbols={symbols} />
+    <EmailScope dialog={scope} saved={saved} symbols={symbols} watchlist={watchlist} />
     <dialog ref={pageList} className={`${styles.modal} ${styles.scopeModal} ${styles.pageListModal}`} aria-labelledby="emailer-page-list">
       <div className={`${styles.form} ${styles.scopeBody}`}>
         <header className={styles.header}><h2 id="emailer-page-list">Saved Facebook Pages</h2><button type="button" className={shared.action} onClick={() => pageList.current?.close()}>Close</button></header>
