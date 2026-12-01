@@ -60,7 +60,12 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
   const [portfolio, setPortfolio] = useState<Snapshot | null>(null)
   const [portfolioError, setPortfolioError] = useState('')
   const [revision, setRevision] = useState(0)
-  const refresh = () => { setPortfolioError(''); setRevision(value => value + 1) }
+  const refresh = () => {
+    // Do not let Overview or the code generator use pre-import positions.
+    setPortfolio(null)
+    setPortfolioError('')
+    setRevision(value => value + 1)
+  }
 
   // I-load ang saved trades sa pag-open at pagkatapos ng successful import.
   useEffect(() => {

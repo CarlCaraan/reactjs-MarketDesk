@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { formatReportTime, loadReportHistory } from './reportHistory'
 import { TradePreview } from './TradePreview'
 import type { Preview } from './TradePreview'
 import styles from '../../workspace/Workspace.module.css'
@@ -11,8 +12,31 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
   const busy = opening || scanning || saving
   const [preview, setPreview] = useState<Preview | null>(null)
   const [message, setMessage] = useState('')
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof loadReportHistory>> | null>(null)
+  const [historyError, setHistoryError] = useState(false)
+  const [historyRevision, setHistoryRevision] = useState(0)
+  const historyRequest = useRef<AbortController | null>(null)
   const instructions = useRef<HTMLDialogElement>(null)
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+
+  useEffect(() => {
+    const request = new AbortController()
+    historyRequest.current = request
+    void loadReportHistory(request.signal).then(entries => {
+      if (request.signal.aborted) return
+      setHistory(entries)
+      setHistoryError(false)
+    }, () => {
+      if (!request.signal.aborted) setHistoryError(true)
+    })
+    return () => request.abort()
+  }, [historyRevision])
+
+  function refreshHistory() {
+    historyRequest.current?.abort()
+    setHistoryError(false)
+    setHistoryRevision(value => value + 1)
+  }
 
   async function openFolder() {
     setOpening(true)
@@ -41,6 +65,7 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       if (!response.ok) throw new Error('Scan failed')
       setPreview(await response.json() as Preview)
       setMessage('Scan complete. Review the results below.')
+      refreshHistory()
     } catch {
       setMessage('Could not scan reports. Check that the local API is running and try again.')
     } finally {
@@ -59,6 +84,7 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       const result = await response.json() as { saved: number; already_saved: number; not_ready: number; report_warnings: number }
       setMessage(`${result.saved} saved · ${result.already_saved} already saved · ${result.not_ready} flagged rows skipped · ${result.report_warnings} report warnings.`)
       setPreview(null)
+      refreshHistory()
       onImported()
     } catch {
       setMessage('Import unavailable. Check that FastAPI is running and the portfolio database migration has been applied.')
@@ -73,7 +99,7 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       <h2 id="reports-heading">Gotrade PDF reports</h2>
       <button type="button" className={guide.info} aria-label="How to get Gotrade PDF reports" aria-haspopup="dialog" onClick={() => instructions.current?.showModal()}><span aria-hidden="true">ⓘ</span></button>
     </div>
-    <p>Copy your Gotrade PDFs into the private folder, then scan to preview trades.</p>
+    <p>Copy one or more Gotrade Trade Confirmation PDFs into the private folder. Any PDF filename works. Scanning previews trades without saving them.</p>
     <div className={styles.reportActions}>
       <button className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void openFolder()}>
         {opening ? 'Opening…' : 'Open reports folder'}
@@ -87,7 +113,20 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
         </button>}
     </div>
     {preview && <p className={styles.small}>Import re-scans the current folder and saves only validated trades.</p>}
-    <p role="status">{message || (isLocal ? '' : 'Open MarketDesk on your local Windows PC to use this button.')}</p>
+    <p role="status">{message || (isLocal ? '' : 'Open MarketDesk on your local Windows PC to use the report actions.')}</p>
+    <section className={guide.history} aria-labelledby="report-history">
+      <h3 id="report-history">Report activity <span>Manila time</span></h3>
+      {historyError && <p className={styles.small} role="status">{history ? 'Could not refresh report activity.' : 'Could not load report activity.'}</p>}
+      {!historyError && history === null && <p className={styles.small}>Loading report activity…</p>}
+      {!historyError && history?.length === 0 && <p className={styles.small}>No scans or imports yet.</p>}
+      {!!history?.length && <ol className={guide.historyList}>
+        {history.map(({ action, occurred_at, files_scanned, imported }, index) => <li key={`${action}-${occurred_at}-${index}`}>
+          <strong>{action === 'scan' ? 'Scan' : 'Import'}</strong>
+          <time dateTime={occurred_at}>{formatReportTime(occurred_at)}</time>
+          <span className={guide.historyCounts}>{files_scanned} {files_scanned === 1 ? 'PDF' : 'PDFs'} scanned{action === 'import' && ` · ${imported} ${imported === 1 ? 'trade' : 'trades'} imported`}</span>
+        </li>)}
+      </ol>}
+    </section>
   </section>
   <dialog ref={instructions} className={guide.modal} aria-labelledby="report-guide">
     <header className={guide.title}>
@@ -96,8 +135,8 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
     </header>
     <ol>
       <li>In Gotrade Ultra, open your profile menu and go to <strong>Account Settings → Investing → Reports</strong>.</li>
-      <li>Choose <strong>Trade Confirmation</strong> and download the PDF for the trading date you want to import.</li>
-      <li>In MarketDesk, click <strong>Open reports folder</strong> and copy the PDF into that private folder.</li>
+      <li>Choose <strong>Trade Confirmation</strong> and select the <strong>Trade Date</strong> for each PDF you want to download.</li>
+      <li>In MarketDesk, click <strong>Open reports folder</strong> and copy your PDFs into that private folder. You can scan multiple PDFs at once, with any filenames.</li>
       <li>Click <strong>Scan reports</strong>, review the preview, then click <strong>Import ready trades</strong> to save.</li>
     </ol>
     <p>Use Trade Confirmation PDFs, not Financial Transaction reports or Monthly Statements.</p>

@@ -7,7 +7,7 @@ const sections = [
   ['The big picture', 'Last completed U.S. session: index moves, biggest change, and what to watch next.'],
   ['Market snapshot', 'S&P 500, Nasdaq Composite, and Dow: closing levels, percent changes, session dates (ET), and source links. Not live.'],
   ['Top stories', 'Up to 3 headlines from the past 72 hours, with originals, Tagalog translations when available, links, and why they matter.'],
-  ['Portfolio watchlist', 'Tickers from Overview → Share balances: closing prices, percent changes, source links, and up to one related headline. No shares, balances, or P&L.'],
+  ['Portfolio watchlist', 'Tickers from Overview → Active holdings: closing prices, percent changes, source links, and up to one related headline. No shares, balances, or P&L.'],
   ['Research ideas', 'Up to one ETF and one stock with notable price moves or upcoming earnings. Not buy recommendations.'],
   ['From Facebook', 'Only Pages you add. Includes verified public excerpts with source links when available. Opinion, not news.'],
   ['Coming up', 'Upcoming earnings, GDP and PCE releases, and NYSE holidays or early closes, when available.'],

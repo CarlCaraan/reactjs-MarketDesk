@@ -4,12 +4,14 @@ import { money } from '../portfolio/money'
 import styles from '../workspace/Workspace.module.css'
 
 export function Overview({ data, hideValue, onPortfolio }: { data: Snapshot; hideValue: boolean; onPortfolio: () => void }) {
-  const metrics = [['Net cash invested', money(data.net_invested), true], ['Broker fees', money(data.fees), true], ['Saved trades', data.trade_count, false]] as const
+  const metrics = [['Portfolio estimate', data.estimated_trade_value == null ? '—' : money(data.estimated_trade_value), 'Portfolio value hidden'],
+    ['Broker fees', money(data.fees), 'Broker fees hidden'], ['Saved trades', data.trade_count, null]] as const
   return <>
     <section className={`${styles.panel} ${styles.metrics}`} aria-label="Portfolio snapshot">
-      {metrics.map(([label, value, moneyMetric]) => <div key={label}>
+      {metrics.map(([label, value, hiddenLabel]) => <div key={label}>
         <span className="eyebrow">{label}</span>
-        <strong>{hideValue && moneyMetric ? <span role="img" aria-label={label === 'Net cash invested' ? 'Portfolio value hidden' : 'Broker fees hidden'}>••••</span> : value}</strong>
+        <strong>{hideValue && hiddenLabel ? <span role="img" aria-label={hiddenLabel}>••••</span> : value}</strong>
+        {label === 'Portfolio estimate' && <p className={styles.small}>Holdings at cost + estimated remaining sale cash. Not a live balance.</p>}
       </div>)}
     </section>
     <div className={styles.columns}>
@@ -19,8 +21,8 @@ export function Overview({ data, hideValue, onPortfolio }: { data: Snapshot; hid
         {hideValue ? <p>Cash amounts hidden.</p> : <CashHistory rows={data.history} />}
       </section>
       <section className={styles.panel} aria-labelledby="watch-heading">
-        <h2 id="watch-heading">Share balances</h2>
-        <p className={styles.small}>Based on imported trades only. Market value needs quotes; P&amp;L also needs matched cost basis.</p>
+        <h2 id="watch-heading">Active holdings</h2>
+        <p className={styles.small}>Open positions from imported buys and sells. Fully sold positions stay in transaction history.</p>
         <Holdings rows={data.holdings} />
       </section>
     </div>

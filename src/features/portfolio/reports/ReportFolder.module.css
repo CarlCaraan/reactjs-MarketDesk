@@ -8,3 +8,10 @@
 .modal ol { list-style: decimal; padding-inline-start: 1.3rem; margin-block: .45rem; }
 .modal li + li { margin-block-start: .4rem; }
 .modal p { color: var(--muted); }
+.history { border-top: 1px solid var(--rule); margin-top: .55rem; padding-top: .5rem; }
+.history h3 { font-size: .85rem; font-weight: 700; }
+.history h3 span { margin-inline-start: .4rem; color: var(--muted); font-size: .72rem; font-weight: 400; }
+.historyList { max-height: 12rem; overflow-y: auto; margin-top: .25rem; font-size: .77rem; }
+.historyList li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; padding-block: .25rem; }
+.historyList li + li { border-top: 1px solid var(--rule); }
+.historyList time, .historyCounts { color: var(--muted); }

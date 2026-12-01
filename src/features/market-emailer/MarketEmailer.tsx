@@ -147,7 +147,7 @@ export function MarketEmailer({ holdings, portfolioError }: { holdings: Snapshot
         <div className={styles.scriptPanel}>
           <h3>Portfolio watchlist</h3>
           <p>{portfolioError ? 'Could not load Overview holdings.' : !holdings ? 'Loading Overview holdings…' : symbols.join(', ') || 'No open holdings. Code will include general market coverage only.'}</p>
-          <p className={shared.small}>The script uses ticker symbols only. Regenerate after holdings or settings change.</p>
+          <p className={shared.small}>Updates automatically after reports are imported. To update scheduled emails, replace the saved Code.gs in Google Apps Script.</p>
           <div className={styles.actions}>
             <button className={shared.action} type="button" onClick={getCode} disabled={!saved || !holdings || portfolioError}>Generate code</button>
             {status && <span role="status">{status}</span>}

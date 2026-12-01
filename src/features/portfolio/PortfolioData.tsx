@@ -9,6 +9,7 @@ export type Trade = {
 // Ito ang shape ng portfolio response mula sa FastAPI.
 export type Snapshot = {
   trade_count: number; net_invested: string; fees: string
+  estimated_trade_value?: string | null
   holdings: { symbol: string; shares: string }[]
   history: { date: string; net_invested: string }[]
   trades: Trade[]
