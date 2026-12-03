@@ -1,0 +1,7 @@
+.panel :focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.list { margin: .45rem 0 0; padding: 0; list-style: none; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .3rem .75rem; border-top: 1px solid var(--rule); padding-block: .45rem; }
+.row:last-child { padding-block-end: 0; }
+.details { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.details h3 { font-size: .9rem; line-height: 1.35; font-weight: 700; }
+.details a { color: var(--pixel); text-decoration: underline; text-underline-offset: .15em; }

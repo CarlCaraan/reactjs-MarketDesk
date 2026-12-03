@@ -5,12 +5,16 @@ import { ThemeToggle } from '../../components/ThemeToggle'
 import { MarketPhaseBadge } from '../market/MarketPhaseBadge'
 import { MarketEmailer } from '../market-emailer/MarketEmailer'
 import { WatchlistPage } from '../watchlist/WatchlistPage'
+import { NewsFeed } from '../news/NewsFeed'
+import { TodayAlerts } from '../news/TodayAlerts'
+import { holdingSymbols } from '../market-emailer/emailer'
 import { useWatchlist } from '../watchlist/useWatchlist'
 import { ChangePin } from '../settings/ChangePin'
 import { Overview } from '../overview/Overview'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
 import type { Snapshot } from '../portfolio/PortfolioData'
 import { WorkspaceFooter } from './WorkspaceFooter'
+import { WorkspaceDate } from './WorkspaceDate'
 import styles from './Workspace.module.css'
 
 const pages = {
@@ -89,10 +93,12 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
     return () => controller.abort()
   }, [revision, onSessionExpired])
 
+
   const portfolioStatus = portfolioError ? <section className={styles.panel} role="status">
     <p>{portfolioError}</p><button className={styles.action} type="button" onClick={refresh}>Retry</button>
   </section> : <section className={styles.panel} role="status"><p>Loading saved trades…</p></section>
   const heading = useRef<HTMLHeadingElement>(null)
+  const holdingTickers = holdingSymbols(portfolio?.holdings ?? [])
   const active = pages[view]
   const select = (next: View) => {
     setView(next)
@@ -107,7 +113,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
           <svg viewBox="0 0 16 16" width="28" height="28" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" d="M3 3h1v9h9v1H3zm2 7h2V8h2v1h2V5h2v2h-2v4H9v-1H7v2H5z" /></svg>
           <div>MarketDesk <span className={styles.version}>v{version}</span></div>
         </div>
-        <div className={styles.marketStatus}><MarketPhaseBadge /></div>
+        <div className={styles.marketStatus}><WorkspaceDate /><MarketPhaseBadge /></div>
         <ThemeToggle />
       </header>
       <div className={styles.layout}>
@@ -120,10 +126,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
               ))}
             </nav>
           </aside>
-          <section className={styles.alerts} aria-labelledby="alerts-heading">
-            <h2 className="eyebrow" id="alerts-heading">Alerts</h2>
-            <p>No alerts yet.</p>
-          </section>
+          <TodayAlerts holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />
         </div>
         <main className={styles.content}>
           <p className="eyebrow">{name}’s investing notebook · Manual updates</p>
@@ -145,7 +148,10 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
                 {signOutError && <p role="status">{signOutError}</p>}
               </section>
             </div>
-          ) : view === 'news' ? <WatchlistPage {...watchlist} /> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}
+          ) : view === 'news' ? <>
+            <WatchlistPage {...watchlist} />
+            <NewsFeed holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />
+          </> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}
             portfolioError={Boolean(portfolioError)} watchlist={watchlist.symbols} watchlistError={watchlist.error} retryWatchlist={watchlist.retry} /> : view === 'portfolio' ? (<>
             <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
               hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh} />

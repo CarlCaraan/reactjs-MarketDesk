@@ -70,6 +70,10 @@ Optionally enter your current Gotrade account value (including cash), choose PHP
 
 Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter the date and USD amount of a completed withdrawal; this does not move funds. Opt in with **Apply to Go Trade Current Value?** only if your saved value does not already reflect the withdrawal. Linked edits apply only the difference, and deletion reverses the deduction. Manually replacing the snapshot resets these links; older browser-only links are not imported. The USD comparison uses estimated deposits minus recorded USD withdrawals. If the saved account value is PHP and there are withdrawals, switch to USD to see the comparison.
 
+## Watchlist & News
+
+**Market News** shows the last 48 hours of U.S. market and ticker headlines from the briefing's RSS sources. It checks for updates about every 30 seconds while the page is visible; publication delays depend on the source. Open a card to read the available source excerpt, context, and a link to the full article. The in-app feed does not change the email schedule.
+
 ## Market Emailer
 
 In **Watchlist & News**, use **+ Add tickers** to save a comma-separated list (e.g. `SNDK, NVDA`), then use **Edit** or **Delete** on an individual ticker. PostgreSQL stores the watchlist separately from email settings in the existing migration 008 table. **Portfolio watchlist** in Market Emailer and the generated briefing lists **Current Holdings** (imported open positions) and **Your Watchlist** separately. A ticker can appear in both lists, with one quote lookup. Update your existing Apps Script `Code.gs` after changing the list.

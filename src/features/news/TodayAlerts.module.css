@@ -1,0 +1,7 @@
+.list { padding: 0; margin: .4rem 0 0; list-style: none; }
+.list li { border-block-start: 1px solid var(--rule); }
+.list a { display: grid; gap: .2rem; min-block-size: 44px; padding-block: .45rem; overflow-wrap: anywhere; font-size: .78rem; line-height: 1.35; }
+.list a:hover strong { text-decoration: underline; }
+.list a:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.category { color: var(--pixel); font-size: .7rem; font-weight: 700; }
+.source { color: var(--muted); font-size: .68rem; }

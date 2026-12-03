@@ -20,9 +20,12 @@
 
 .top, .rail, .bottom { border-radius: .55rem; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .7rem; flex-wrap: wrap; }
-.marketStatus { margin-inline-start: auto; }
+.marketStatus { margin-inline-start: auto; display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .7rem; }
+.workspaceDate { display: grid; gap: .08rem; color: var(--muted); text-align: end; white-space: nowrap; font-size: .72rem; line-height: 1.3; }
+.workspaceDate strong { color: var(--ink); font-size: .8rem; }
 @media (max-width: 520px) {
-  .marketStatus { order: 1; flex-basis: 100%; display: flex; justify-content: flex-end; }
+  .marketStatus { order: 1; flex-basis: 100%; justify-content: space-between; }
+  .workspaceDate { text-align: start; }
 }
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 750; letter-spacing: -.025em; }
 .brand svg { flex: none; background: var(--screen); color: var(--pixel); }
