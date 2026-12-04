@@ -8,6 +8,7 @@ export type Preview = {
     trades: Array<{
       page: number; trade_date: string; symbol: string; side: string; currency: string
       quantity: string; price: string; fees: string; gross: string; net: string
+      fill_count?: number
       status: 'ready' | 'possible_duplicate' | 'needs_review'; warnings: string[]
     }>
   }>
@@ -28,7 +29,8 @@ export function TradePreview({ preview }: { preview: Preview }) {
         <table className={styles.previewTable}>
           <thead><tr>{['Page', 'Trade date', 'Symbol', 'Side', 'Shares', 'Price', 'Fees', 'Gross', 'Net', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{report.trades.map((trade, index) => <tr key={index}>
-            <td>{trade.page}</td><td>{trade.trade_date}</td><td>{trade.symbol}</td><td>{trade.side.toUpperCase()}</td>
+            <td>{trade.page}</td><td>{trade.trade_date}</td><td>{trade.symbol}</td>
+            <td>{`${trade.side.toUpperCase()}${trade.fill_count && trade.fill_count > 1 ? ` · ${trade.fill_count} fills` : ''}`}</td>
             <td>{trade.quantity}</td><td>{trade.price} {trade.currency}</td><td>{trade.fees}</td><td>{trade.gross}</td><td>{trade.net}</td>
             <td>{statusLabels[trade.status]}{trade.warnings.map(warning => <p key={warning}>{warning}</p>)}</td>
           </tr>)}</tbody>

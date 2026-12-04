@@ -102,6 +102,16 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 ## Version 0.1.0 — Change Notes
 
+- AI Research includes an expandable **Experimental short-range setup** with swing levels, ATR-adjusted levels, and relative strength against a named benchmark. This panel does not change the main signal or evidence scores.
+
+- AI Research shows Strong Buy / Strong Sell / Hold evidence percentages, while retaining the underlying status and not-financial-advice note. Scores are not probabilities.
+
+- AI Research shows confirmation levels on neutral results, distinguishes holdings **Hold** from watchlist **Bullish Watch**, **Bearish Watch**, and **No Setup**, and adds a not-financial-advice note to every result.
+
+- AI Research shows **Limited History** with the available daily-session count and short-term observations without a trade signal when the 50-day trend is unavailable.
+
+- AI Research distinguishes **Insufficient Data** from **Hold** and shows the source, US session date, closing price, trend, range and relative volume when completed daily candle data is available.
+
 - Added **Technical Analysis**, a personal Bullish/Bearish chart-pattern library below Watchlist & News (on mobile, under More). Upload a chart image and optionally record the setup, confirmation, invalidation, and source. Patterns are saved through the local API, not in browser storage.
 
 **Development baseline**, not a published release. The navbar reads the app version from `package.json`.

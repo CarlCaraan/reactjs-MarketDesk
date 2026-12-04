@@ -10,6 +10,7 @@ import { TodayAlerts } from '../news/TodayAlerts'
 import { TechnicalAnalysis } from '../technical-analysis/TechnicalAnalysis'
 import { holdingSymbols } from '../market-emailer/emailer'
 import { useWatchlist } from '../watchlist/useWatchlist'
+import { ResearchTickerPicker } from '../research/ResearchTickerPicker'
 import { ChangePin } from '../settings/ChangePin'
 import { Overview } from '../overview/Overview'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
@@ -36,7 +37,7 @@ const secondary = ['goals', 'emailer', 'settings'] as const
 const desktopDestinations = ['overview', 'portfolio', 'news', 'technical', 'research', ...secondary] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
 const emptyStates = {
-  research: ['Research is not connected yet', 'This is where sourced AI reviews and risk notes will appear.'],
+  research: ['Local AI research', 'Generate a Qwen review from recent news, the chart and pattern references, and the scheduled US market phase.'],
   goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
 } as const
 
@@ -159,7 +160,10 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
             <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
               hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh} />
           </>) : (
-            <section className={styles.panel}><h2>{emptyStates[view][0]}</h2><p>{emptyStates[view][1]}</p></section>
+            <>
+              <section className={styles.panel}><h2>{emptyStates[view][0]}</h2><p>{emptyStates[view][1]}</p></section>
+              {view === 'research' && <ResearchTickerPicker holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />}
+            </>
           )}
         </main>
       </div>
