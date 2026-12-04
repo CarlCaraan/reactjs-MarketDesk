@@ -7,6 +7,7 @@ import { MarketEmailer } from '../market-emailer/MarketEmailer'
 import { WatchlistPage } from '../watchlist/WatchlistPage'
 import { NewsFeed } from '../news/NewsFeed'
 import { TodayAlerts } from '../news/TodayAlerts'
+import { TechnicalAnalysis } from '../technical-analysis/TechnicalAnalysis'
 import { holdingSymbols } from '../market-emailer/emailer'
 import { useWatchlist } from '../watchlist/useWatchlist'
 import { ChangePin } from '../settings/ChangePin'
@@ -21,6 +22,7 @@ const pages = {
   overview: { title: 'Overview', subtitle: 'Portfolio snapshot and what to review next.' },
   portfolio: { title: 'Portfolio', subtitle: 'Track completed buys and sells, holdings, and P&L.' },
   news: { title: 'Watchlist & News', subtitle: 'Follow the companies you own or are watching.' },
+  technical: { title: 'Technical Analysis', subtitle: 'Build your own library of bullish and bearish chart patterns.' },
   research: { title: 'AI Research', subtitle: 'Review evidence and risks. No orders are placed.' },
   goals: { title: 'Learning Goals', subtitle: 'Set learning goals and track your progress.' },
   emailer: { title: 'Market Emailer', subtitle: 'Build a portfolio-based digest and schedule it in Google Apps Script.' },
@@ -31,6 +33,7 @@ const pages = {
 type View = keyof typeof pages
 const primary = ['overview', 'portfolio', 'news', 'research'] as const
 const secondary = ['goals', 'emailer', 'settings'] as const
+const desktopDestinations = ['overview', 'portfolio', 'news', 'technical', 'research', ...secondary] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
 const emptyStates = {
   research: ['Research is not connected yet', 'This is where sourced AI reviews and risk notes will appear.'],
@@ -121,8 +124,8 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
           <aside className={`glass ${styles.rail}`}>
             <p className="eyebrow">Workspace</p>
             <nav aria-label="Desktop menu">
-              {[...primary, ...secondary].map((key) => (
-                <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
+              {desktopDestinations.map((key) => (
+                <button key={key} type="button" data-group-start={key === 'goals' || undefined} aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
               ))}
             </nav>
           </aside>
@@ -137,7 +140,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
           <p className={styles.subtitle}>{active.subtitle}</p>
           {view === 'overview' ? (portfolio && !portfolioError ? <Overview data={portfolio} hideValue={hideValue} onPortfolio={() => select('portfolio')} /> : portfolioStatus) : view === 'more' ? (
             <nav className={`${styles.panel} ${styles.more}`} aria-label="More destinations">
-              {secondary.map((key) => <button key={key} type="button" className={styles.action} onClick={() => select(key)}>{pages[key].title}</button>)}
+              {(['technical', ...secondary] as const).map((key) => <button key={key} type="button" className={styles.action} onClick={() => select(key)}>{pages[key].title}</button>)}
             </nav>
           ) : view === 'settings' ? (
             <div className={styles.columns}>
@@ -148,7 +151,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
                 {signOutError && <p role="status">{signOutError}</p>}
               </section>
             </div>
-          ) : view === 'news' ? <>
+          ) : view === 'technical' ? <TechnicalAnalysis onSessionExpired={onSessionExpired} /> : view === 'news' ? <>
             <WatchlistPage {...watchlist} />
             <NewsFeed holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />
           </> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}

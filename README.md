@@ -102,6 +102,8 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 ## Version 0.1.0 — Change Notes
 
+- Added **Technical Analysis**, a personal Bullish/Bearish chart-pattern library below Watchlist & News (on mobile, under More). Upload a chart image and optionally record the setup, confirmation, invalidation, and source. Patterns are saved through the local API, not in browser storage.
+
 **Development baseline**, not a published release. The navbar reads the app version from `package.json`.
 
 | Area | Change notes | Verification |

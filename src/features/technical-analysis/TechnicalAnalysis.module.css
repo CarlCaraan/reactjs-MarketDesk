@@ -1,0 +1,21 @@
+.bar, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.actions { justify-content: flex-start; }
+.category { margin-block-start: .75rem; padding-block-start: .5rem; border-block-start: 1px solid var(--rule); }
+.category h3 { font-size: .9rem; font-weight: 700; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .5rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.card { display: grid; gap: .35rem; width: 100%; height: 100%; text-align: start; padding: .45rem; border-radius: .35rem; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.card img { width: 100%; height: 5.75rem; object-fit: contain; }
+.systemDefault { color: var(--muted); font-size: .72rem; }
+.reader { inset: 0; margin: auto; width: min(46rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 1rem; border: 1px solid var(--rule); border-radius: .55rem; background: var(--glass), var(--paper); color: var(--ink); }
+.reader::backdrop { background: rgb(0 0 0 / .45); }
+.reader h2 { overflow-wrap: anywhere; }
+.fullChart { display: block; width: 100%; max-height: 56dvh; object-fit: contain; margin-block: .5rem; }
+.badge { color: var(--pixel); font-weight: 700; }
+.details { display: grid; gap: .45rem; margin-block: .7rem; }
+.details dt { font-weight: 700; font-size: .85rem; }
+.details dd { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.form label, .form fieldset { display: grid; gap: .15rem; }
+.form fieldset { gap: .4rem; min-width: 0; }
+.form input, .form select, .form textarea { width: 100%; min-width: 0; min-height: 44px; padding: .3rem; border-radius: .25rem; border: 1px solid var(--control-rule); background: var(--paper); color: var(--ink); }
+.card:focus-visible, .reader :focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }

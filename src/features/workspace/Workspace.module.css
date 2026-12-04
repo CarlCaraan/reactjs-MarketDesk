@@ -44,7 +44,7 @@
 .rail button, .bottom button { min-height: 44px; border: 1px solid transparent; border-radius: .2rem; cursor: pointer; }
 .rail button { display: flex; align-items: center; gap: .55rem; text-align: start; padding: 0 .4rem; font-size: .85rem; }
 .rail button i { width: .43rem; height: .43rem; flex: none; border: 1px solid currentColor; }
-.rail button:nth-child(5) { margin-top: .35rem; border-top-color: var(--rule); }
+.rail button[data-group-start] { margin-top: .35rem; border-top-color: var(--rule); }
 .rail button[aria-current='page'], .bottom button[aria-current='page'] { background: var(--screen); color: var(--pixel); font-weight: 700; }
 .rail button[aria-current='page'] i { background: var(--pixel); }
 .content { min-width: 0; }
