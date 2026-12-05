@@ -100,6 +100,10 @@ The **Alerts** panel is a placeholder below the desktop sidebar (below the main 
 
 The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.
 
+## Version 1.0.2 — Change Notes
+
+- Click the **US Market** badge for a themed schedule dialog with the current phase, countdown to the next scheduled session, and a color-coded New York session timeline.
+
 ## Version 1.0.1 — Change Notes
 
 - **Market status:** The **Closed** indicator is gray instead of pink in Paper and Graphite. Other phase colors and the schedule are unchanged.

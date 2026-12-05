@@ -1,5 +1,12 @@
 export type MarketPhase = 'pre-market' | 'regular' | 'post-market' | 'overnight' | 'closed' | 'unconfirmed'
 
+export const sessionTimeline = [
+  { phase: 'overnight', start: '20:00' },
+  { phase: 'pre-market', start: '04:00' },
+  { phase: 'regular', start: '09:30' },
+  { phase: 'post-market', start: '16:00' },
+] as const
+
 const easternClock = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -16,6 +23,24 @@ const holidays = new Set([
 ])
 const blackFriday = new Set(['2026-11-27', '2027-11-26', '2028-11-24'])
 const otherEarlyCloses = new Set(['2026-12-24', '2028-07-03'])
+
+export function getNextMarketSession(now: Date) {
+  const parts = Object.fromEntries(easternClock.formatToParts(now).map(({ type, value }) => [type, value]))
+  for (let offset = 0; offset < 7; offset++) {
+    const day = Date.UTC(+parts.year, +parts.month - 1, +parts.day + offset)
+    // Chronological order within the New York day; 20:00 belongs to the next trade date.
+    for (const { phase, start } of [...sessionTimeline.slice(1), sessionTimeline[0]]) {
+      const [hour, minute] = start.split(':').map(Number)
+      for (const utcOffset of [4, 5]) {
+        const at = day + ((hour + utcOffset) * 60 + minute) * 60_000
+        const candidate = new Date(at)
+        if (at <= +now || !easternClock.formatToParts(candidate).some(part => part.type === 'hour' && +part.value === hour)) continue
+        if (getMarketPhase(candidate) === phase) return { phase, at }
+      }
+    }
+  }
+  return null
+}
 
 // Resolve 9:30 ET using New York's clock, including daylight saving time.
 export function getNextRegularOpen(now: Date): number | null {

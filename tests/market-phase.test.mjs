@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getMarketPhase, getNextRegularOpen } from '../src/features/market/marketPhase.ts'
+import { getMarketPhase, getNextRegularOpen, getNextMarketSession } from '../src/features/market/marketPhase.ts'
+
+test('next scheduled session follows weekends, daylight saving time, holidays and coverage', () => {
+  for (const [now, phase, at] of [
+    ['2026-12-05T04:55:00Z', 'overnight', '2026-12-07T01:00:00Z'],
+    ['2026-03-07T12:00:00Z', 'overnight', '2026-03-09T00:00:00Z'],
+    ['2026-09-06T12:00:00Z', 'overnight', '2026-09-08T00:00:00Z'],
+    ['2026-12-07T13:00:00Z', 'regular', '2026-12-07T14:30:00Z'],
+    ['2026-11-27T17:00:00Z', 'overnight', '2026-11-30T01:00:00Z'],
+  ]) assert.deepEqual(getNextMarketSession(new Date(now)), { phase, at: Date.parse(at) })
+  assert.equal(getNextMarketSession(new Date('2028-12-30T12:00:00Z')), null)
+})
 
 test('next regular open accounts for ET daylight saving, weekends, holidays and coverage', () => {
   for (const [now, expected] of [

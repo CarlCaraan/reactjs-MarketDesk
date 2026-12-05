@@ -13,11 +13,27 @@
   background: var(--field-fill);
   color: var(--muted);
   font-size: .72rem;
+  cursor: pointer;
 }
 .badge strong { color: var(--ink); }
 .dot { width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; }
-.badge[data-phase='pre-market'] .dot { color: #2f85ff; }
-.badge[data-phase='regular'] .dot { color: #00c990; }
-.badge[data-phase='post-market'] .dot { color: #a565ff; }
-.badge:is([data-phase='overnight'], [data-phase='unconfirmed']) .dot { color: #d633a6; }
-.badge[data-phase='closed'] .dot { color: #949494; }
+.marketClock :is([data-phase='pre-market'], [data-session='pre-market']) { --phase-color: #2f85ff; }
+.marketClock :is([data-phase='regular'], [data-session='regular']) { --phase-color: #00c990; }
+.marketClock :is([data-phase='post-market'], [data-session='post-market']) { --phase-color: #a565ff; }
+.marketClock :is([data-phase='overnight'], [data-phase='unconfirmed'], [data-session='overnight'], [data-session='unconfirmed']) { --phase-color: #d633a6; }
+.marketClock :is([data-phase='closed'], [data-session='closed']) { --phase-color: #949494; }
+.dot { color: var(--phase-color, var(--muted)); flex: none; }
+.badge:focus-visible, .close:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.details { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 1rem), 30rem); max-height: 90dvh; overflow: auto; padding: .85rem; border: 1px solid var(--rule); border-radius: .65rem; background: var(--glass), var(--paper); color: var(--ink); font-size: .85rem; }
+.details::backdrop { background: rgb(0 0 0 / .4); }
+.detailsHeader, .detailsHeader h2 { display: flex; align-items: center; gap: .45rem; }
+.detailsHeader { justify-content: space-between; }
+.detailsHeader h2 { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.close { min-height: 44px; padding: 0 .65rem; border: 1px solid var(--rule); border-radius: .35rem; background: var(--field-fill); cursor: pointer; }
+.next { display: grid; gap: .15rem; text-align: center; margin: .6rem 0; }
+.next strong, .timeline strong { font-variant-numeric: tabular-nums; }
+.caption { color: var(--muted); font-size: .75rem; margin: .45rem 0 0; text-align: center; }
+.timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; list-style: none; padding: 0; margin: .45rem 0 .65rem; }
+.timeline li { display: grid; gap: .2rem; padding: .2rem; border: 1px solid transparent; border-radius: .35rem; text-align: center; font-size: .73rem; }
+.timeline li[aria-current] { border-color: var(--rule); background: var(--field-fill); }
+.segment { height: .4rem; border-radius: 1rem; background: var(--phase-color); }
