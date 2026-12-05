@@ -3,7 +3,7 @@ import plusle from '../../assets/plusle-pixel.png'
 import drawer from '../workspace/CompactDrawer.module.css'
 import edge from '../workspace/EdgeActions.module.css'
 import workspace from '../workspace/Workspace.module.css'
-import { categories, frequencies, parseExpenseAmount, type Expense, type ExpenseInput } from './expenseCalendar'
+import { categories, categoryLabel, frequencies, parseExpenseAmount, type Expense, type ExpenseInput } from './expenseCalendar'
 import { expensesPath, expenseRequestOptions } from './expenseRequest'
 import styles from './ExpenseTracker.module.css'
 
@@ -12,6 +12,7 @@ export function ExpenseEditor({ selected, onSaved, onSessionExpired }: {
 }) {
   const [date, setDate] = useState(selected)
   const [repeat, setRepeat] = useState(false)
+  const [frequency, setFrequency] = useState<keyof typeof frequencies>('daily')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const editor = useRef<HTMLDialogElement>(null)
@@ -21,6 +22,7 @@ export function ExpenseEditor({ selected, onSaved, onSessionExpired }: {
     form.current?.reset()
     setDate(selected)
     setRepeat(false)
+    setFrequency('daily')
     setError('')
     editor.current?.showModal()
   }
@@ -42,7 +44,7 @@ export function ExpenseEditor({ selected, onSaved, onSessionExpired }: {
     const payload: ExpenseInput = {
       date, description, amount,
       category: fields.get('category') as ExpenseInput['category'],
-      repeat: repeat ? fields.get('frequency') as ExpenseInput['repeat'] : 'none',
+      repeat: repeat ? frequency : 'none',
       end_date: repeat ? String(fields.get('end_date') ?? '') || null : null,
     }
     setSaving(true)
@@ -52,6 +54,10 @@ export function ExpenseEditor({ selected, onSaved, onSessionExpired }: {
         ...expenseRequestOptions, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       })
       if (response.status === 401) return onSessionExpired()
+      if (response.status === 422 && payload.repeat === 'semimonthly') {
+        const failure = await response.json()
+        if (failure?.detail === 'End date must be on or after the first cutoff.') return setError(failure.detail)
+      }
       if (!response.ok) throw new Error('Could not save expense')
       const saved = await response.json() as Expense
       editor.current?.close()
@@ -83,14 +89,18 @@ export function ExpenseEditor({ selected, onSaved, onSessionExpired }: {
           <label>Description<input name="description" required maxLength={255} placeholder="e.g. Groceries" /></label>
           <div className={styles.fieldPair}>
             <label>Amount (PHP)<input name="amount" inputMode="decimal" required placeholder="0.00" /></label>
-            <label>Category<select name="category">{categories.map(category => <option key={category}>{category}</option>)}</select></label>
+            <label>Category<select name="category">{categories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
           </div>
           <label>Date<input name="date" type="date" required min="0001-01-01" max="9999-12-31" value={date} onChange={event => setDate(event.target.value)} /></label>
-          <label className={styles.repeat}><input type="checkbox" checked={repeat} onChange={event => setRepeat(event.target.checked)} />Repeat</label>
+          <label className={styles.repeat}><input type="checkbox" checked={repeat} onChange={event => {
+            setRepeat(event.target.checked)
+            if (!event.target.checked) setFrequency('daily')
+          }} />Repeat</label>
           {repeat && <div className={styles.fieldPair}>
-            <label>Frequency<select name="frequency">{Object.entries(frequencies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label>Frequency<select name="frequency" value={frequency} onChange={event => setFrequency(event.target.value as keyof typeof frequencies)}>{Object.entries(frequencies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>End date (optional)<input name="end_date" type="date" min={date || '0001-01-01'} max="9999-12-31" /></label>
           </div>}
+          {repeat && frequency === 'semimonthly' && <p>Repeats on the 15th and last day of each month, starting on or after the selected date.</p>}
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <div className={styles.formActions}>

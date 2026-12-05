@@ -1,5 +1,8 @@
 export const categories = ['Food', 'Transport', 'Bills', 'Shopping', 'Loan', 'Rent', 'Other'] as const
-export const frequencies = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' } as const
+export function categoryLabel(category: typeof categories[number]) {
+  return category === 'Loan' ? 'Loans and Insurance' : category
+}
+export const frequencies = { daily: 'Daily', weekly: 'Weekly', semimonthly: 'Twice a month (per cutoff)', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' } as const
 
 export type ExpenseInput = {
   date: string

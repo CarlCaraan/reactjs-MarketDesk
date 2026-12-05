@@ -5,6 +5,23 @@
   gap: .35rem .65rem;
 }
 .summary { flex-wrap: wrap; margin-block-end: .6rem; }
+.monthToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding-inline: .55rem;
+  border: 1px solid var(--rule);
+  border-radius: .25rem;
+  background: var(--field-fill);
+  color: var(--ink);
+  font-size: .8rem;
+  cursor: pointer;
+}
+.monthToggle[aria-expanded='true'] { background: var(--screen); color: var(--pixel); }
+.chevron { width: .35rem; height: .35rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); }
+.monthToggle[aria-expanded='true'] .chevron { transform: translateY(1px) rotate(225deg); }
+.monthList { margin-block-end: .6rem; }
 .summary strong, .dayTotal { font: 700 1.05rem/1.35 var(--label); }
 .summary strong { display: block; overflow-wrap: anywhere; }
 .summary p, .hint, .entry small, .week { color: var(--muted); }
@@ -69,7 +86,7 @@
 .repeat input { width: 1rem; height: 1rem; accent-color: var(--pixel); }
 .formActions { display: flex; justify-content: flex-end; gap: .4rem; }
 @media (hover: hover) {
-  .days button:hover, .monthNav button:hover, .secondary:hover { border-color: var(--pixel); }
+  .days button:hover, .monthNav button:hover, .secondary:hover, .monthToggle:hover { border-color: var(--pixel); }
 }
 @media (max-width: 930px) {
   .board { grid-template-columns: minmax(0, 1fr); }

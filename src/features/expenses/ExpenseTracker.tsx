@@ -1,8 +1,8 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { manilaDate } from '../workspace/manilaDate'
 import drawer from '../workspace/CompactDrawer.module.css'
 import workspace from '../workspace/Workspace.module.css'
-import { calendarDays, dateLabel, expenseCents, formatPhp, frequencies, moveMonth, summarizeExpenses, type Expense } from './expenseCalendar'
+import { calendarDays, categoryLabel, dateLabel, expenseCents, formatPhp, frequencies, moveMonth, summarizeExpenses, type Expense } from './expenseCalendar'
 import { ExpenseEditor } from './ExpenseEditor'
 import { expensesPath, expenseRequestOptions } from './expenseRequest'
 import styles from './ExpenseTracker.module.css'
@@ -14,6 +14,9 @@ export function ExpenseTracker({ onSessionExpired }: { onSessionExpired: () => v
   const today = manilaDate(new Date()).iso
   const [selected, setSelected] = useState(today)
   const month = selected.slice(0, 7)
+  const monthLabel = dateLabel(`${month}-01`, { month: 'long', year: 'numeric' })
+  const [showMonth, setShowMonth] = useState(false)
+  const monthListId = useId()
   const [result, setResult] = useState<LoadResult | null>(null)
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
@@ -90,17 +93,26 @@ export function ExpenseTracker({ onSessionExpired }: { onSessionExpired: () => v
     <section className={`${workspace.panel} ${styles.summary}`} aria-label="Monthly summary">
       <div><h2>Month total</h2><strong>{rows ? formatPhp(monthTotal) : '—'}</strong></div>
       <div className={styles.heading}>
-        {rows ? <p>{rows.length} {rows.length === 1 ? 'expense' : 'expenses'}</p> : current ?
+        {rows ? <button type="button" className={styles.monthToggle} aria-expanded={showMonth} aria-controls={monthListId} onClick={() => setShowMonth(open => !open)}>
+          {rows.length} {rows.length === 1 ? 'expense' : 'expenses'} <span className={styles.chevron} aria-hidden="true" />
+        </button> : current ?
           <div><p role="alert">Could not load expenses.</p><button type="button" className={workspace.action} onClick={() => setRevision(n => n + 1)}>Retry</button></div> :
           <p role="status">Loading expenses…</p>}
         <ExpenseEditor selected={selected} onSaved={onSaved} onSessionExpired={onSessionExpired} />
       </div>
     </section>
+    <section id={monthListId} className={`${workspace.panel} ${styles.monthList}`} aria-label={`${monthLabel} expenses`} hidden={!showMonth || !rows}>
+      <h2>{monthLabel} expenses</h2>
+      {showMonth && (rows?.length ? <ul className={styles.entries}>{rows.map(row => <li key={`${row.id}:${row.date}`} className={styles.entry}>
+        <div><span>{row.description}</span><small><time dateTime={row.date}>{dateLabel(row.date, { month: 'short', day: 'numeric' })}</time> · {categoryLabel(row.category)}{row.repeat !== 'none' ? ` · ${frequencies[row.repeat]}` : ''}</small></div>
+        <strong>{formatPhp(expenseCents(row.amount))}</strong>
+      </li>)}</ul> : <p>No expenses this month.</p>)}
+    </section>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     <div className={styles.board}>
       <section className={workspace.panel} aria-label="Expense calendar">
         <header className={styles.heading}>
-          <h2 aria-live="polite">{dateLabel(`${month}-01`, { month: 'long', year: 'numeric' })}</h2>
+          <h2 aria-live="polite">{monthLabel}</h2>
           <nav className={styles.monthNav} aria-label="Calendar month">
             <button type="button" aria-label="Previous month" disabled={month === '0001-01'} onClick={() => navigate(-1)}>‹</button>
             <button className={styles.today} type="button" onClick={() => {
@@ -130,7 +142,7 @@ export function ExpenseTracker({ onSessionExpired }: { onSessionExpired: () => v
           {rows && <strong className={styles.dayTotal}>{formatPhp(day?.total ?? 0n)}</strong>}
         </header>
         {day ? <ul className={styles.entries}>{day.rows.map(row => <li key={row.id} className={styles.entry}>
-          <div><span>{row.description}</span><small>{row.category}{row.repeat !== 'none' ? ` · ${frequencies[row.repeat]}` : ''}</small></div>
+          <div><span>{row.description}</span><small>{categoryLabel(row.category)}{row.repeat !== 'none' ? ` · ${frequencies[row.repeat]}` : ''}</small></div>
           <strong>{formatPhp(expenseCents(row.amount))}</strong>
           <button type="button" className={styles.remove} aria-label={`Delete expense: ${row.description}`} aria-haspopup="dialog" onClick={() => openDelete(row)}>Delete</button>
         </li>)}</ul> : rows && <p>No expenses on this date.</p>}
