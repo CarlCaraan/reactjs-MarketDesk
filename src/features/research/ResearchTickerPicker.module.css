@@ -52,6 +52,9 @@
 }
 .insightHeading { display: flex; align-items: center; gap: .5rem; }
 .spark { background: var(--insight-rim); background-clip: text; color: transparent; font-size: 1.4rem; line-height: 1; }
+.sparkPair { position: relative; display: inline-flex; flex: none; align-items: end; width: 1.65rem; height: 1.4rem; }
+.sparkPair .spark { font-size: 1.2rem; }
+.sparkPair .sparkSmall { position: absolute; inset-block-start: 0; inset-inline-end: 0; font-size: .75rem; }
 .review { display: grid; gap: .65rem; }
 .reviewCard { display: grid; gap: .3rem; padding: .55rem .7rem; border: 1px solid var(--rule); border-radius: .65rem; }
 .summaryCard { padding-inline-start: .55rem; border-inline-start: 2px solid var(--rule); min-width: 0; }

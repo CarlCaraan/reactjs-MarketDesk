@@ -99,7 +99,12 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
         ? 'Select one ticker and attach a screenshot with its ticker visible.' : 'The screenshot ticker must match your selection.'}</p>}
     </div>
     {busy && <div className={`${styles.insightFrame} ${styles.loading}`} role="status">
-      <div className={styles.insightHeading}><span className={styles.spark} aria-hidden="true">✦</span><strong>Preparing your review…</strong></div>
+      <div className={styles.insightHeading}>
+        <span className={styles.sparkPair} aria-hidden="true">
+          <span className={styles.spark}>✦</span><span className={`${styles.spark} ${styles.sparkSmall}`}>✦</span>
+        </span>
+        <strong>Preparing your review…</strong>
+      </div>
       <p className={styles.status}>Comparing the chart and reviewing ticker news.</p>
       <div className={styles.loadingTrack} aria-hidden="true" />
     </div>}
