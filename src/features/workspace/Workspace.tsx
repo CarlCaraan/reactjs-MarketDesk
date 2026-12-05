@@ -12,6 +12,7 @@ import { holdingSymbols } from '../market-emailer/emailer'
 import { useWatchlist } from '../watchlist/useWatchlist'
 import { ResearchTickerPicker } from '../research/ResearchTickerPicker'
 import { ChangePin } from '../settings/ChangePin'
+import { DisplayName } from '../settings/DisplayName'
 import { Overview } from '../overview/Overview'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
 import type { Snapshot } from '../portfolio/PortfolioData'
@@ -41,7 +42,7 @@ const emptyStates = {
   goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
 } as const
 
-type Props = { name: string; signingOut: boolean; signOutError: string; onSignOut: () => void; onSessionExpired: () => void; onPinChanged: () => void }
+type Props = { name: string; signingOut: boolean; signOutError: string; onSignOut: () => void; onSessionExpired: () => void; onPinChanged: () => void; onNameChanged: (profile: { display_name: string }) => void }
 
 const visibilityKey = 'marketdesk-hide-portfolio-value'
 
@@ -55,7 +56,7 @@ function PortfolioEye({ hidden, onToggle }: { hidden: boolean; onToggle: () => v
   </button>
 }
 
-export function Workspace({ name, signingOut, signOutError, onSignOut, onSessionExpired, onPinChanged }: Props) {
+export function Workspace({ name, signingOut, signOutError, onSignOut, onSessionExpired, onPinChanged, onNameChanged }: Props) {
   const [view, setView] = useState<View>('overview')
   const watchlist = useWatchlist(onSessionExpired)
   // Display preference lang ito; hindi binabago ang data o access permissions.
@@ -145,6 +146,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
             </nav>
           ) : view === 'settings' ? (
             <div className={styles.columns}>
+              <DisplayName name={name} onChanged={onNameChanged} onSessionExpired={onSessionExpired} />
               <ChangePin onChanged={onPinChanged} onSessionExpired={onSessionExpired} />
               <section className={styles.panel} aria-labelledby="session-heading">
                 <h2 id="session-heading">Session</h2><p>Signed in as {name}.</p>
@@ -158,7 +160,8 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
           </> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}
             portfolioError={Boolean(portfolioError)} watchlist={watchlist.symbols} watchlistError={watchlist.error} retryWatchlist={watchlist.retry} /> : view === 'portfolio' ? (<>
             <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
-              hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh} />
+              hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh}
+              onOpenEmailer={() => { select('emailer'); window.scrollTo({ top: 0, behavior: 'instant' }) }} />
           </>) : (
             <>
               <section className={styles.panel}><h2>{emptyStates[view][0]}</h2><p>{emptyStates[view][1]}</p></section>

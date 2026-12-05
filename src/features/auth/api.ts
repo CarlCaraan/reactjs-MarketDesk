@@ -56,6 +56,26 @@ export async function changePin(currentPin: string, newPin: string) {
   })
 }
 
+export async function getOwnerName(signal: AbortSignal): Promise<string | null> {
+  const body = await (await request('setup-status', { signal })).json()
+  if (!body || (body.display_name !== null && typeof body.display_name !== 'string')) throw new Error('Invalid setup status')
+  return body.display_name
+}
+
+export async function setupOwner(displayName: string, pin: string, confirmation: string): Promise<Session> {
+  return readSession(await request('setup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ display_name: displayName, pin, confirm_pin: confirmation }),
+  }))
+}
+
+export async function renameOwner(displayName: string): Promise<Session> {
+  return readSession(await request('profile', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ display_name: displayName }),
+  }))
+}
+
 export async function logout() {
   await request('logout', { method: 'POST' })
 }

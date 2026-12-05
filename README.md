@@ -102,6 +102,10 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 ## Version 1.0.0 — Change Notes
 
+- After importing new trades, choose **Go to Market Emailer** to review refreshed holdings and regenerate your Apps Script code, or **Not now** to stay in Portfolio.
+
+- The landing page shows first-time owner setup if the database has no owner; otherwise it greets the saved display name and asks for the existing PIN. Change the display name in **Settings → Workspace profile** after signing in.
+
 - Your Watchlist in Watchlist & News supports up to five unique tickers.
 
 - Chart review shows close or partial resemblance, styled insight cards, and an animated loading state without model branding or changes to the theme background.

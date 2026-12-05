@@ -187,3 +187,8 @@
 .contentsList { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .65rem; margin-inline: auto; max-width: 34rem; color: var(--muted); font-size: .77rem; }
 .contentsList li { display: flex; align-items: center; gap: .37rem; white-space: nowrap; }
 .contentsList li::before { width: .22rem; height: .22rem; background: var(--pixel-frame); content: ''; }
+.setupFields { display: grid; gap: .55rem; border: 0; padding: 0; margin: .65rem 0; min-inline-size: 0; text-align: start; }
+.setupName { display: grid; gap: .2rem; min-width: 0; font-size: .875rem; }
+.setupName input { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--control-rule); border-radius: .35rem; background: var(--paper); color: var(--ink); padding: .35rem .55rem; font: inherit; }
+.setupName input:focus-visible { outline: 2px solid var(--pixel-frame); outline-offset: 2px; }
+.intro h1 { overflow-wrap: anywhere; }

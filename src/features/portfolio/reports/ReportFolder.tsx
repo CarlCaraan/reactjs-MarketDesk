@@ -5,7 +5,7 @@ import type { Preview } from './TradePreview'
 import styles from '../../workspace/Workspace.module.css'
 import guide from './ReportFolder.module.css'
 
-export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpired: () => void; onImported: () => void }) {
+export function ReportFolder({ onSessionExpired, onImported, onOpenEmailer }: { onSessionExpired: () => void; onImported: () => void; onOpenEmailer: () => void }) {
   const [opening, setOpening] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -17,6 +17,8 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
   const [historyRevision, setHistoryRevision] = useState(0)
   const historyRequest = useRef<AbortController | null>(null)
   const instructions = useRef<HTMLDialogElement>(null)
+  const emailerReminder = useRef<HTMLDialogElement>(null)
+  const scanButton = useRef<HTMLButtonElement>(null)
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
   useEffect(() => {
@@ -86,6 +88,7 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       setPreview(null)
       refreshHistory()
       onImported()
+      if (result.saved > 0) emailerReminder.current?.showModal()
     } catch {
       setMessage('Import unavailable. Check that FastAPI is running and the portfolio database migration has been applied.')
     } finally {
@@ -104,7 +107,7 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       <button className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void openFolder()}>
         {opening ? 'Opening…' : 'Open reports folder'}
       </button>
-      <button className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void scan()}>
+      <button ref={scanButton} className={styles.action} type="button" disabled={!isLocal || busy} onClick={() => void scan()}>
         {scanning ? 'Scanning…' : 'Scan reports'}
       </button>
       {preview?.reports.some(report => report.trades.some(trade => trade.status === 'ready')) &&
@@ -140,6 +143,15 @@ export function ReportFolder({ onSessionExpired, onImported }: { onSessionExpire
       <li>Click <strong>Scan reports</strong>, review the preview, then click <strong>Import ready trades</strong> to save.</li>
     </ol>
     <p>Use Trade Confirmation PDFs, not Financial Transaction reports or Monthly Statements.</p>
+  </dialog>
+  <dialog ref={emailerReminder} className={guide.modal} aria-labelledby="emailer-reminder-title"
+    aria-describedby="emailer-reminder-message" onClose={() => scanButton.current?.focus({ preventScroll: true })}>
+    <h2 id="emailer-reminder-title">Update Market Emailer</h2>
+    <p id="emailer-reminder-message">New trades were saved. To reflect any holdings changes in your scheduled emails, generate fresh code in Market Emailer and replace your saved Code.gs in Google Apps Script.</p>
+    <div className={styles.reportActions}>
+      <button type="button" className={styles.action} autoFocus onClick={() => emailerReminder.current?.close()}>Not now</button>
+      <button type="button" className={styles.action} onClick={() => { emailerReminder.current?.close(); onOpenEmailer() }}>Go to Market Emailer</button>
+    </div>
   </dialog>
   {preview && <TradePreview preview={preview} />}
   </>

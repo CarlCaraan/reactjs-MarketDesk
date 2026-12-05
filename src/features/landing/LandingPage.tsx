@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { version } from '../../../package.json'
-import { getSession, logout } from '../auth/api'
+import { getOwnerName, getSession, logout } from '../auth/api'
 import type { Session } from '../auth/api'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { AccessCard } from './AccessCard'
+import { SetupCard } from './SetupCard'
 import { Workspace } from '../workspace/Workspace'
 import styles from './LandingPage.module.css'
 
@@ -17,6 +18,16 @@ export function LandingPage() {
   const [signOutError, setSignOutError] = useState('')
   const [pinChanged, setPinChanged] = useState(false)
   const [sessionNotice, setSessionNotice] = useState('')
+  const [ownerName, setOwnerName] = useState<string | null | undefined>(undefined)
+  const [setupError, setSetupError] = useState(false)
+  const [statusRequest, setStatusRequest] = useState(0)
+
+  function acceptSession(owner: Session) {
+    setPinChanged(false)
+    setSessionNotice('')
+    setOwnerName(owner.display_name)
+    setSession(owner)
+  }
 
   // Sa pag-open o refresh, ang backend ang nagva-validate ng existing cookie.
   useEffect(() => {
@@ -28,6 +39,17 @@ export function LandingPage() {
     })
     return () => check.abort()
   }, [])
+
+  useEffect(() => {
+    if (session !== null) return
+    const controller = new AbortController()
+    void getOwnerName(controller.signal).then(name => {
+      if (!controller.signal.aborted) { setOwnerName(name); setSetupError(false) }
+    }, () => {
+      if (!controller.signal.aborted) setSetupError(true)
+    })
+    return () => controller.abort()
+  }, [session, statusRequest])
 
   useEffect(() => {
     if (!session) return
@@ -74,7 +96,7 @@ export function LandingPage() {
 
   // May valid session na, kaya workspace ang ipapakita imbes na PIN form.
   if (session) {
-    return <Workspace name={session.display_name} signingOut={signingOut} signOutError={signOutError} onSignOut={() => void signOut()} onSessionExpired={() => setSession(null)} onPinChanged={() => { setPinChanged(true); setSession(null) }} />
+    return <Workspace name={session.display_name} onNameChanged={acceptSession} signingOut={signingOut} signOutError={signOutError} onSignOut={() => void signOut()} onSessionExpired={() => setSession(null)} onPinChanged={() => { setOwnerName(session.display_name); setPinChanged(true); setSession(null) }} />
   }
 
   return (
@@ -104,15 +126,21 @@ export function LandingPage() {
         <div className={styles.hero}>
           <section className={styles.intro} aria-labelledby="welcome-title">
             <p className={`eyebrow ${styles.kicker}`}><span aria-hidden="true" />Your personal investing notebook<span aria-hidden="true" /></p>
-            <h1 id="welcome-title">Hello Carl, <em>welcome back.</em></h1>
+            <h1 id="welcome-title">{ownerName ? <>Hello {ownerName}, <em>welcome back.</em></> : <>Welcome to <em>MarketDesk.</em></>}</h1>
             <p className={styles.description}>Follow the market, track your trades, and use AI to research ideas and plan what to learn next.</p>
           </section>
           <div className={styles.accessStage}>
             {pinChanged && <p className={styles.note} role="status">PIN updated. Sign in with your new PIN.</p>}
             {sessionNotice && <p className={styles.note} role="status">{sessionNotice}</p>}
-            {session === undefined ? (
+            {session === undefined || (ownerName === undefined && !setupError) ? (
               <p className={styles.note} role="status">Checking your session…</p>
-            ) : <AccessCard onUnlock={(owner) => { setPinChanged(false); setSessionNotice(''); setSession(owner) }} />}
+            ) : ownerName === null && !setupError ? <SetupCard onCreated={acceptSession} onConflict={() => {
+              setOwnerName(undefined)
+              setStatusRequest(count => count + 1)
+            }} /> : <>
+              {setupError && <p className={styles.note} role="status">Could not check workspace setup. <button type="button" onClick={() => setStatusRequest(count => count + 1)}>Retry</button></p>}
+              <AccessCard onUnlock={acceptSession} />
+            </>}
           </div>
         </div>
 
