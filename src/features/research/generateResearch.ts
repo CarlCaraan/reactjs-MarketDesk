@@ -2,11 +2,14 @@ import { getMarketPhase, type MarketPhase } from '../market/marketPhase'
 
 const researchIndicators = ['Strong Buy', 'Hold', 'Sell', 'Insufficient Data', 'Limited History', 'Bullish Watch', 'Bearish Watch', 'No Setup'] as const
 
+type ReadinessSide = { percentage: number; checks: Record<'daily_close' | 'trend' | 'volume' | 'news', boolean> }
+
 export type ResearchResult = {
   ticker: string; group: string; market_phase: MarketPhase; model: string | null
   indicator: typeof researchIndicators[number]; explanation: string
   confirmation?: { breakout_above: number; breakdown_below: number; minimum_relative_volume: number }
-  evidence_scores?: { strong_buy: number; strong_sell: number; hold: number }
+  readiness?: { buy: ReadinessSide; sell: ReadinessSide; news_source_index: number | null; review_pending: boolean }
+  readiness_unavailable?: string
   daily_technical?: { source: string; session_date: string; close: number; sma20: number | null; sma50: number | null;
     session_count: number; required_sessions: number; prior_sessions: number;
     trend: string | null; range_signal: string | null; relative_volume: number | null; volume_confirmed: boolean;

@@ -4,6 +4,10 @@ import { ResearchImageField } from './ResearchImageField'
 import { generateResearch, ResearchSessionExpired, type ResearchResult } from './generateResearch'
 import styles from './ResearchTickerPicker.module.css'
 
+const readinessChecks = [['daily_close', 'Daily close'], ['trend', 'Trend'], ['volume', 'Volume'], ['news', 'News / full review']] as const
+// Keep the research flow available for re-enabling without sending requests while paused.
+const generationPaused = true
+
 export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: { holdings: string[]; watchlist: string[]; onSessionExpired: () => void }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
@@ -25,7 +29,8 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
   const daily = result?.daily_technical
   const shortSetup = daily?.short_setup
   const limited = result?.indicator === 'Limited History'
-  const scores = result?.evidence_scores
+  const readiness = result?.readiness
+  const catalyst = readiness?.news_source_index != null ? result?.sources[readiness.news_source_index] : undefined
   const dailySummary = daily && [daily.trend, daily.range_signal,
     daily.relative_volume != null ? `${daily.relative_volume}× average volume` : null].filter(Boolean).join(' · ')
 
@@ -38,7 +43,7 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
   }
 
   async function generate() {
-    if (!active || request.current) return
+    if (generationPaused || !active || request.current) return
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -81,25 +86,34 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
     </p>}
     <ResearchImageField locked={busy} onImageChange={file => { setChart(file); setResult(null); setError('') }} />
     <div className={styles.generate}>
-      <button className={workspace.action} type="button" disabled={!active || busy} onClick={() => void generate()}>Generate</button>
-      <p className={styles.status} role="status">{busy ? 'Generating with local Qwen…' : !active ? 'Select one ticker to generate research.' : 'News + Technical Analysis + Market Phase'}</p>
+      <button className={workspace.action} type="button" disabled={generationPaused || !active || busy} onClick={generationPaused ? undefined : () => void generate()}>Generate</button>
+      <p className={styles.status} role="status">{generationPaused ? 'Research generation is paused.' : busy ? 'Generating with local Qwen…' : !active ? 'Select one ticker to generate research.' : 'News + Technical Analysis + Market Phase'}</p>
     </div>
     {error && <p role="alert">{error}</p>}
     {result && result.ticker === active && <section className={styles.result} aria-label="Research result" aria-live="polite">
       <p className={styles.status}>{result.ticker} · {result.group} · {result.market_phase}</p>
-      <h2>{scores ? 'Evidence scores' : limited && daily ? `Limited History — ${daily.session_count}/${daily.required_sessions} sessions` : result.indicator}</h2>
-      {scores && <>
-        <ul className={styles.scores} aria-label="Evidence score breakdown">
-          <li>Strong Buy <strong>{scores.strong_buy}%</strong></li>
-          <li>Strong Sell <strong>{scores.strong_sell}%</strong></li>
-          <li>Hold <strong>{scores.hold}%</strong></li>
+      <h2>{limited && daily ? `Limited History — ${daily.session_count}/${daily.required_sessions} sessions` : result.indicator === 'Insufficient Data' ? result.indicator : `Verdict: ${result.indicator}`}</h2>
+      {readiness && <>
+        <ul className={styles.scores} aria-label="Buy and sell readiness">
+          <li>Buy Readiness <strong>{readiness.buy.percentage}%</strong></li>
+          <li>Sell Readiness <strong>{readiness.sell.percentage}%</strong></li>
         </ul>
-        <p className={styles.status}>Status: {result.indicator === 'Sell' ? 'Strong Sell' : result.indicator}</p>
+        <p className={styles.status}>Checks met, not odds of a price move or profit.</p>
+        {readiness.review_pending && <p className={styles.status}>The full review did not confirm the signal despite aligned technical checks and a cited headline.</p>}
         <details>
-          <summary>How these scores work</summary>
-          <p>These are rule-based evidence scores, not probabilities or AI confidence. Trend, a close outside the prior range, and volume confirmation on that range break contribute 15 points each. A trade signal that passes the full review adds 35. The remaining points go to Hold.</p>
+          <summary>View readiness checks</summary>
+          <table className={styles.checks} aria-label="Readiness checks">
+            <thead><tr><th scope="col">Check</th><th scope="col">Buy</th><th scope="col">Sell</th></tr></thead>
+            <tbody>{readinessChecks.map(([key, label]) => <tr key={key}>
+              <th scope="row">{label}</th><td>{readiness.buy.checks[key] ? 'Met' : 'Not met'}</td><td>{readiness.sell.checks[key] ? 'Met' : 'Not met'}</td>
+            </tr>)}</tbody>
+          </table>
+          <p className={styles.status}>Each check is worth 25 points per side. The same volume threshold applies to both. Buy and Sell percentages are independent.</p>
+          {catalyst && <p className={styles.status}>Headline considered: {/^https?:\/\//i.test(catalyst.url)
+            ? <a href={catalyst.url} target="_blank" rel="noreferrer">{catalyst.title}</a> : catalyst.title} · {catalyst.publisher}</p>}
         </details>
       </>}
+      {result.readiness_unavailable && <p className={styles.status}>{result.readiness_unavailable}</p>}
       {limited && <p className={styles.status}>Short-term observations only. No trade signal without a 50-day trend.</p>}
       <p>{result.explanation}</p>
       {daily && <div className={styles.status}>

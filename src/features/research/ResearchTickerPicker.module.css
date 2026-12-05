@@ -21,6 +21,8 @@
 .result { border-top: 1px solid var(--rule); padding-top: .55rem; overflow-wrap: anywhere; }
 .scores { display: flex; flex-wrap: wrap; gap: .35rem 1rem; list-style: none; padding: 0; margin: .35rem 0; }
 .scores strong { font-variant-numeric: tabular-nums; }
+.checks { width: min(100%, 24rem); margin-block: .35rem; border-collapse: collapse; text-align: start; font-size: .8rem; }
+.checks th, .checks td { text-align: start; padding: .2rem .4rem .2rem 0; border-bottom: 1px solid var(--rule); }
 .result a { color: var(--pixel); text-decoration: underline; }
 .result details { margin-block: .4rem; font-size: .82rem; }
 .result summary { cursor: pointer; }

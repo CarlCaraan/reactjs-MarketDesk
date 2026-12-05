@@ -102,9 +102,11 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 ## Version 0.1.0 — Change Notes
 
+- Temporarily paused AI Research generation in the UI. Ticker selection and chart input remain available.
+
 - AI Research includes an expandable **Experimental short-range setup** with swing levels, ATR-adjusted levels, and relative strength against a named benchmark. This panel does not change the main signal or evidence scores.
 
-- AI Research shows Strong Buy / Strong Sell / Hold evidence percentages, while retaining the underlying status and not-financial-advice note. Scores are not probabilities.
+- AI Research shows the verdict first, then independent **Buy Readiness** and **Sell Readiness** percentages and an expandable pass/fail checklist. There is no Hold percentage. Scores are not probabilities, and every result retains the not-financial-advice note.
 
 - AI Research shows confirmation levels on neutral results, distinguishes holdings **Hold** from watchlist **Bullish Watch**, **Bearish Watch**, and **No Setup**, and adds a not-financial-advice note to every result.
 
