@@ -5,7 +5,7 @@
 ![Vite](docs/badges/vite.svg)
 ![Tailwind CSS](docs/badges/tailwindcss.svg)
 
-MarketDesk is a personal investing workspace for stock research, recording past trades, and learning. It does not place orders. This repository contains the React client; see the [FastAPI backend](https://github.com/CarlCaraan/fastapi-MarketDesk) for API and database details.
+MarketDesk is a personal investing workspace for stock news, trade history, portfolio tracking, and local RAG-powered chart research. It does not place orders. This repository contains the React client; see the [FastAPI backend](https://github.com/CarlCaraan/fastapi-MarketDesk) for API and database details.
 
 ## Tech stack
 
@@ -39,7 +39,10 @@ Playwright was used for local browser verification; it is not an application dep
 | [`src/features/portfolio/reports/ReportFolder.tsx`](src/features/portfolio/reports/ReportFolder.tsx) | Open PDF folder, scan reports, and import trades |
 | [`src/features/settings/ChangePin.tsx`](src/features/settings/ChangePin.tsx) | Change PIN form |
 | [`src/features/market-emailer/`](src/features/market-emailer/) | Recipients, PHT schedules, and copyable Google Apps Script digest |
-| [`src/features/market/`](src/features/market/) | Calculate and display the scheduled U.S. market phase |
+| [`src/features/market/`](src/features/market/) | Scheduled U.S. market phase, next session countdown, and New York clock |
+| [`src/features/watchlist/`](src/features/watchlist/) and [`src/features/news/`](src/features/news/) | Watchlist, ticker news, and Today Alerts |
+| [`src/features/technical-analysis/`](src/features/technical-analysis/) | Saved chart examples and read-only default patterns |
+| [`src/features/research/`](src/features/research/) | Chart input, local review request, and results with source links |
 
 FastAPI verifies the PIN and issues the HttpOnly session cookie. The browser saves the theme, amount visibility, and daily quote in `localStorage`, but not the PIN or session token.
 
@@ -56,7 +59,7 @@ npm.cmd run dev -- --host localhost --port 5173 --strictPort
 
 Run `npm.cmd ci` after cloning or when the lockfile changes. Open `http://localhost:5173` and keep the terminal open while using the app; press **Ctrl+C** to stop Vite. Use `npm test`, `npm run lint`, and `npm run build` to verify the frontend. The six-digit PIN gate is for local use, not internet-facing authentication.
 
-**Access:** The sixth digit submits the PIN automatically. Change it in **Settings → Change PIN**; a successful change signs out existing sessions.
+**Access:** On first run, set a display name and confirm a six-digit PIN. On subsequent sign-ins, the sixth digit submits automatically. Change your name or PIN in **Settings**; a successful PIN change signs out existing sessions.
 
 **Gotrade PDFs:** After signing in locally on Windows, use **Portfolio → Open reports folder** to open the ignored `local_reports/` directory in the backend. Copy PDFs there manually, then click **Scan reports** to review extracted trades. The preview does not save transactions. After applying backend migration `sql/002_portfolio.sql`, click **Import ready trades**. Saved transactions and share balances load from PostgreSQL. Overview shows trade cash history, fees, and recent transactions (not live market value or P&L).
 
@@ -74,9 +77,15 @@ Use **−** below **+** on desktop (or **Record withdrawal** on mobile). Enter t
 
 **Market News** shows the last 48 hours of U.S. market and ticker headlines from the briefing's RSS sources. It checks for updates about every 30 seconds while the page is visible; publication delays depend on the source. Open a card to read the available source excerpt, context, and a link to the full article. The in-app feed does not change the email schedule.
 
+Use **+ Add tickers** to save up to five unique symbols, then **Edit** or **Delete** individual entries. **Today Alerts** below the desktop sidebar (after the main content on mobile) shows up to three important headlines published today in Philippine time, prioritizing holdings and then watchlist tickers. It does not send notifications.
+
+## AI Research
+
+Select one ticker from **Current Holdings** or **Your Watchlist**, add a screenshot showing the same ticker, choose a chart range (default `1W`), and click **Generate**. The backend retrieves chart examples from the **Technical Analysis** library and recent ticker news before asking the local model to review them. The result shows a close or partial pattern match, or **No clear match**, plus available news links and evidence-linked pros and cons. This is retrieval-augmented generation (RAG), not a Buy/Sell recommendation. See the backend README for Ollama setup. Custom patterns can be edited; entries marked **System default** are read-only.
+
 ## Market Emailer
 
-In **Watchlist & News**, use **+ Add tickers** to save a comma-separated list (e.g. `SNDK, NVDA`), then use **Edit** or **Delete** on an individual ticker. PostgreSQL stores the watchlist separately from email settings in the existing migration 008 table. **Portfolio watchlist** in Market Emailer and the generated briefing lists **Current Holdings** (imported open positions) and **Your Watchlist** separately. A ticker can appear in both lists, with one quote lookup. Update your existing Apps Script `Code.gs` after changing the list.
+**Portfolio watchlist** in Market Emailer and the generated briefing list **Current Holdings** (imported open positions) and **Your Watchlist** separately. A ticker can appear in both lists, with one quote lookup. Update your existing Apps Script `Code.gs` after changing the list.
 
 Click **ⓘ** beside **Email settings** to review the briefing sections and saved preferences. Add public Facebook Pages in the **+** drawer. Each Page name and link is stored as a pair in PostgreSQL and included in generated code. Older link-only entries remain available; enter a name the next time you save. There are no default Pages. The briefing skips Facebook entirely if no Pages are configured; otherwise it includes a short excerpt only when it can verify the public timeline, or shows the Page link.
 
@@ -94,15 +103,13 @@ The eye icon on Overview and Portfolio hides summary amounts, cash history, and 
 
 The quote alternates at midnight in the Philippines between a KJV verse from [Bible API](https://bible-api.com/) and an inspirational quote from [ZenQuotes](https://zenquotes.io/). FastAPI fetches plain text from the providers; the browser keeps the result for the current day. If there is no saved quote for that day and the API is unavailable, the footer uses the built-in fallback in [`dailyQuote.ts`](src/features/workspace/dailyQuote.ts). No portfolio figures are sent to quote providers. The footer credit is `Carl Caraan © 2026`.
 
-The **Alerts** panel is a placeholder below the desktop sidebar (below the main content on mobile). It does not generate or receive notifications yet.
-
 ## US market phase
 
 The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.
 
 ## Version 1.0.2 — Change Notes
 
-- Click the **US Market** badge to open a pop-up below it with the current phase, countdown to the next scheduled session, and a color-coded New York session timeline. Click outside or press Escape to dismiss it.
+- The header shows the PHT date, market status, and theme switch in a compact layout. Click **US Market** for the next scheduled session countdown and a moving marker on the New York day clock. The closed view uses a gray `00:00–23:59` track rather than session colors. Click outside or press Escape to dismiss it.
 
 ## Version 1.0.1 — Change Notes
 
@@ -137,16 +144,19 @@ The navbar and browser tab read the app version from `package.json`. This is an 
 
 **First release version.** The navbar and browser tab read the app version from `package.json`. This version number does not indicate that a GitHub release has been published.
 
-| Area | Change notes | Verification |
+## Current features and verification
+
+| Area | Implemented | Verification |
 | --- | --- | --- |
-| Landing page | Compact responsive layout, Paper and Graphite themes, radial theme transition, grayscale pixel art, decorative market-chart pattern, and version label | Desktop and mobile checked |
-| Workspace access | Auto-submit on the sixth digit, session restore, PIN changes, and sign-out | Browser-tested against FastAPI and temporary PostgreSQL |
-| Portfolio | Gotrade preview and import, share balances, transactions, cash history, PHP/USD target, and amount visibility toggle | Browser tests cover import, target persistence, and show/hide |
-| Market phase | Scheduled U.S. session badge; no live Gotrade sync or quote feed | Schedule tests cover DST and holidays |
-| Workspace layout | Responsive navigation, Alerts placeholder, rotating sourced footer quote with offline fallback | Browser checks cover placement, day change, and fallback |
+| Workspace and access | Responsive Paper/Graphite UI, owner name and PIN setup, session restore, and sign-out | Browser checks for responsive layout and access flows |
+| Portfolio | Gotrade preview/import, trades and holdings, deposit and withdrawal ledger, manual account value, PHP/USD target, and amount masking | Import preview, target, and account-value tests |
+| Watchlist, News and Alerts | Five saved tickers, 48-hour news feed, ticker filters, and today's important headlines | Watchlist, news sorting, and alert-selection coverage |
+| AI Research and Technical Analysis | Chart and news review with local RAG, evidence-linked results, and saved pattern references | Browser checks for chart review; backend tests cover source validation and default-pattern protection |
+| Market status | Scheduled session badge, next-session countdown, and a New York time marker | Calendar tests and browser checks for marker movement, midnight rollover, and dismissal |
+| Market Emailer | Shared settings and generated Apps Script code for manual installation | Generated-code tests; email delivery runs in Apps Script |
+| Daily footer | Rotating sourced quote with local fallback | Day rollover and quote fallback coverage |
 
 ## Roadmap and versioning
 
-- **Planned features:** stock news and watchlist, live valuation and P&L, AI-assisted research, learning goals, and the MarketDesk morning digest.
-- **Planned tooling:** TradingView Lightweight Charts for visualization; GitHub Actions, Docker, and Azure for CI/CD and deployment; Apps Script for email delivery.
+- **Not implemented:** live portfolio valuation and P&L. Learning Goals is a workspace destination; goal tracking is planned.
 - Use `MAJOR.MINOR.PATCH` in app metadata and `vMAJOR.MINOR.PATCH` for verified release tags. Frontend and backend versions are tracked independently. Log changes under the relevant version before tagging.
