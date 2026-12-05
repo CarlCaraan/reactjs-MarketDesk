@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import workspace from '../workspace/Workspace.module.css'
 import { ResearchImageField } from './ResearchImageField'
-import { generateResearch, ResearchSessionExpired, type ResearchResult } from './generateResearch'
+import { ChartReviewResult } from './ChartReviewResult'
+import { ResearchSessionExpired } from './generateResearch'
+import { CHART_RANGES, reviewChart, type ChartRange, type ChartReview } from './reviewChart'
 import styles from './ResearchTickerPicker.module.css'
-
-const readinessChecks = [['daily_close', 'Daily close'], ['trend', 'Trend'], ['volume', 'Volume'], ['news', 'News / full review']] as const
-// Keep the research flow available for re-enabling without sending requests while paused.
-const generationPaused = true
 
 export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: { holdings: string[]; watchlist: string[]; onSessionExpired: () => void }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
   const [chart, setChart] = useState<File | null>(null)
-  const [result, setResult] = useState<ResearchResult | null>(null)
+  const [chartRange, setChartRange] = useState<ChartRange>('1W')
+  const [result, setResult] = useState<ChartReview | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -26,13 +25,6 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
   const symbols = groups.flatMap(([, tickers]) => tickers)
   const visible = symbols.filter(symbol => symbol.includes(term))
   const active = symbols.includes(selected) ? selected : ''
-  const daily = result?.daily_technical
-  const shortSetup = daily?.short_setup
-  const limited = result?.indicator === 'Limited History'
-  const readiness = result?.readiness
-  const catalyst = readiness?.news_source_index != null ? result?.sources[readiness.news_source_index] : undefined
-  const dailySummary = daily && [daily.trend, daily.range_signal,
-    daily.relative_volume != null ? `${daily.relative_volume}× average volume` : null].filter(Boolean).join(' · ')
 
   function select(symbol: string) {
     if (request.current) return
@@ -43,19 +35,19 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
   }
 
   async function generate() {
-    if (generationPaused || !active || request.current) return
+    if (!active || !chart || request.current) return
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     setError('')
     setResult(null)
     try {
-      const answer = await generateResearch(active, chart, controller.signal)
+      const answer = await reviewChart(active, chart, chartRange, controller.signal)
       if (!controller.signal.aborted) setResult(answer)
     } catch (cause) {
       if (!controller.signal.aborted) {
         if (cause instanceof ResearchSessionExpired) onSessionExpired()
-        else setError(cause instanceof Error ? cause.message : 'Could not generate research.')
+        else setError(cause instanceof Error ? cause.message : 'Could not review chart.')
       }
     } finally {
       request.current = null
@@ -85,64 +77,33 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
       {!visible.length ? (term ? 'No matching tickers.' : 'No holdings or watchlist tickers available.') : `Selected: ${active}`}
     </p>}
     <ResearchImageField locked={busy} onImageChange={file => { setChart(file); setResult(null); setError('') }} />
-    <div className={styles.generate}>
-      <button className={workspace.action} type="button" disabled={generationPaused || !active || busy} onClick={generationPaused ? undefined : () => void generate()}>Generate</button>
-      <p className={styles.status} role="status">{generationPaused ? 'Research generation is paused.' : busy ? 'Generating with local Qwen…' : !active ? 'Select one ticker to generate research.' : 'News + Technical Analysis + Market Phase'}</p>
+    <div className={styles.rangeField}>
+      <label htmlFor="research-chart-range">Chart range</label>
+      <div className={styles.rangeControl}>
+        <input id="research-chart-range" type="range" min={0} max={CHART_RANGES.length - 1} step={1}
+          value={CHART_RANGES.indexOf(chartRange)} aria-valuetext={chartRange} disabled={busy} onChange={event => {
+            const range = CHART_RANGES[event.currentTarget.valueAsNumber]
+            if (!range) return
+            setChartRange(range)
+            setResult(null)
+            setError('')
+          }} />
+        <div className={styles.rangeTicks} aria-hidden="true">
+          {CHART_RANGES.map(range => <span key={range} data-current={range === chartRange}>{range}</span>)}
+        </div>
+      </div>
     </div>
+    <div className={styles.generate}>
+      <button className={workspace.action} type="button" disabled={!active || !chart || busy} onClick={() => void generate()}>Generate</button>
+      {!busy && <p className={styles.status} role="status">{!active || !chart
+        ? 'Select one ticker and attach a screenshot.' : 'Make sure the chart range matches your screenshot.'}</p>}
+    </div>
+    {busy && <div className={`${styles.insightFrame} ${styles.loading}`} role="status">
+      <div className={styles.insightHeading}><span className={styles.spark} aria-hidden="true">✦</span><strong>Preparing your review…</strong></div>
+      <p className={styles.status}>Comparing the chart and reviewing ticker news.</p>
+      <div className={styles.loadingTrack} aria-hidden="true" />
+    </div>}
     {error && <p role="alert">{error}</p>}
-    {result && result.ticker === active && <section className={styles.result} aria-label="Research result" aria-live="polite">
-      <p className={styles.status}>{result.ticker} · {result.group} · {result.market_phase}</p>
-      <h2>{limited && daily ? `Limited History — ${daily.session_count}/${daily.required_sessions} sessions` : result.indicator === 'Insufficient Data' ? result.indicator : `Verdict: ${result.indicator}`}</h2>
-      {readiness && <>
-        <ul className={styles.scores} aria-label="Buy and sell readiness">
-          <li>Buy Readiness <strong>{readiness.buy.percentage}%</strong></li>
-          <li>Sell Readiness <strong>{readiness.sell.percentage}%</strong></li>
-        </ul>
-        <p className={styles.status}>Checks met, not odds of a price move or profit.</p>
-        {readiness.review_pending && <p className={styles.status}>The full review did not confirm the signal despite aligned technical checks and a cited headline.</p>}
-        <details>
-          <summary>View readiness checks</summary>
-          <table className={styles.checks} aria-label="Readiness checks">
-            <thead><tr><th scope="col">Check</th><th scope="col">Buy</th><th scope="col">Sell</th></tr></thead>
-            <tbody>{readinessChecks.map(([key, label]) => <tr key={key}>
-              <th scope="row">{label}</th><td>{readiness.buy.checks[key] ? 'Met' : 'Not met'}</td><td>{readiness.sell.checks[key] ? 'Met' : 'Not met'}</td>
-            </tr>)}</tbody>
-          </table>
-          <p className={styles.status}>Each check is worth 25 points per side. The same volume threshold applies to both. Buy and Sell percentages are independent.</p>
-          {catalyst && <p className={styles.status}>Headline considered: {/^https?:\/\//i.test(catalyst.url)
-            ? <a href={catalyst.url} target="_blank" rel="noreferrer">{catalyst.title}</a> : catalyst.title} · {catalyst.publisher}</p>}
-        </details>
-      </>}
-      {result.readiness_unavailable && <p className={styles.status}>{result.readiness_unavailable}</p>}
-      {limited && <p className={styles.status}>Short-term observations only. No trade signal without a 50-day trend.</p>}
-      <p>{result.explanation}</p>
-      {daily && <div className={styles.status}>
-        <p className={styles.status}>Completed daily candle · {daily.session_date} (US ET) · {daily.source}</p>
-        {dailySummary && <p className={styles.status}>{dailySummary}</p>}
-        <p className={styles.status}>Close ${daily.close.toFixed(2)}{daily.prior_20_low != null && daily.prior_20_high != null &&
-          ` · Prior ${daily.prior_sessions ?? 20}-session range $${daily.prior_20_low.toFixed(2)}–$${daily.prior_20_high.toFixed(2)}`}</p>
-      </div>}
-      {result.confirmation && <p className={styles.status}>
-        <strong>Daily close to watch:</strong> breakout above ${result.confirmation.breakout_above.toFixed(2)} · breakdown below ${result.confirmation.breakdown_below.toFixed(2)} · at least {result.confirmation.minimum_relative_volume}× average volume. Trend and news must also support the move.
-      </p>}
-      {shortSetup && <details>
-        <summary>Experimental short-range setup</summary>
-        <p><strong>{shortSetup.signal}.</strong> Does not change the main signal or scores.</p>
-        <p className={styles.status}>Prior 5-session swing range ${shortSetup.swing_low.toFixed(2)}–${shortSetup.swing_high.toFixed(2)} · Prior ATR (14) ${shortSetup.atr14.toFixed(2)}</p>
-        <p className={styles.status}>ATR-adjusted daily close: above ${shortSetup.bullish_level.toFixed(2)} or below ${shortSetup.bearish_level.toFixed(2)} · Volume: {shortSetup.relative_volume.toFixed(2)}× average</p>
-        <p className={styles.status}>20-session relative strength vs. {shortSetup.benchmark}{shortSetup.benchmark === 'SPY' ? ' (market benchmark)' : ' (sector benchmark)'}: {shortSetup.relative_strength_pp == null
-          ? 'Unavailable for matching dates' : `${shortSetup.relative_strength_pp > 0 ? '+' : ''}${shortSetup.relative_strength_pp.toFixed(2)} percentage points`}</p>
-      </details>}
-      {limited && chart && <p className={styles.status}>Screenshot not reviewed in Limited History mode.</p>}
-      {result.model && <p className={styles.status}>{limited ? `Headline review · ${result.model}` :
-        `${result.chart_used ? 'Chart provided' : 'No screenshot provided'} · ${result.pattern_count} pattern references${result.reference_picture_count ? ` (${result.reference_picture_count} pictures)` : ''} · ${result.model}`}</p>}
-      {!!result.sources.length && <details><summary>News sources provided</summary><ul>
-        {result.sources.map(source => <li key={source.url}>
-          {/^https?:\/\//i.test(source.url) ? <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> : source.title} · {source.publisher}
-        </li>)}
-      </ul></details>}
-
-      <p className={styles.status}><strong>NOTE: Not financial advice.</strong> AI research only. Verify the evidence before acting. No orders are placed.</p>
-    </section>}
+    {result && result.ticker === active && <ChartReviewResult result={result} />}
   </section>
 }

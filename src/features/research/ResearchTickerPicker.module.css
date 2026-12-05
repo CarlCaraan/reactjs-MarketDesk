@@ -1,12 +1,17 @@
 .picker { display: grid; gap: .55rem; margin-block-start: .75rem; min-width: 0; }
 .search { display: grid; gap: .25rem; }
-.search label, .group > span { font-size: .82rem; font-weight: 650; color: var(--muted); }
+.search label, .group > span, .rangeField label { font-size: .82rem; font-weight: 650; color: var(--muted); }
 .search input { min-width: 0; min-height: 44px; padding: .45rem .65rem; color: var(--ink); background: var(--paper); border: 1px solid var(--control-rule); border-radius: .35rem; }
+.rangeField { display: grid; gap: .15rem; width: min(100%, 24rem); }
+.rangeControl { display: grid; grid-template-columns: minmax(0, 1fr); }
+.rangeControl input { width: calc(100% - max(0px, 14.2857% - 16px)); margin: 0 auto; min-height: 44px; accent-color: var(--pixel); }
+.rangeTicks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; color: var(--muted); font-size: .75rem; }
+.rangeTicks [data-current='true'] { color: var(--ink); font-weight: 750; }
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .group > span { min-width: 8.3rem; }
 .chip { min-width: 44px; min-height: 44px; padding: .2rem .65rem; color: var(--ink); background: var(--paper); border: 1px solid var(--control-rule); border-radius: 999px; font: inherit; font-size: .79rem; font-weight: 650; cursor: pointer; }
 .chip[aria-pressed='true'] { border-color: var(--pixel); color: var(--pixel); box-shadow: inset 0 0 0 1px var(--pixel); background: var(--screen); }
-.chip:focus-visible, .search input:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
+.chip:focus-visible, .search input:focus-visible, .rangeControl input:focus-visible { outline: 2px solid var(--pixel); outline-offset: 2px; }
 .picker .status { margin: 0; font-size: .8rem; color: var(--muted); }
 .imageField { display: grid; gap: .4rem; min-width: 0; }
 .imageLabel { font-size: .82rem; font-weight: 650; color: var(--muted); }
@@ -26,6 +31,50 @@
 .result a { color: var(--pixel); text-decoration: underline; }
 .result details { margin-block: .4rem; font-size: .82rem; }
 .result summary { cursor: pointer; }
+.insightFrame {
+  --insight-rim: linear-gradient(110deg, #009b79, #4773d0 56%, #8c49dc);
+  position: relative;
+  border: 0;
+  border-radius: .9rem;
+  padding: .8rem .9rem;
+  min-width: 0;
+}
+.insightFrame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--insight-rim);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.insightHeading { display: flex; align-items: center; gap: .5rem; }
+.spark { background: var(--insight-rim); background-clip: text; color: transparent; font-size: 1.4rem; line-height: 1; }
+.review { display: grid; gap: .65rem; }
+.reviewCard { display: grid; gap: .3rem; padding: .55rem .7rem; border: 1px solid var(--rule); border-radius: .65rem; }
+.summaryCard { padding-inline-start: .55rem; border-inline-start: 2px solid var(--rule); min-width: 0; }
+.patternLine, .reviewFooter { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .6rem; }
+.reviewFooter { justify-content: space-between; }
+.loading { display: grid; gap: .4rem; }
+.loadingTrack { height: 3px; margin-block-start: .15rem; border-radius: 999px; background: var(--rule); }
+@media (prefers-reduced-motion: no-preference) {
+  .loadingTrack {
+    background: var(--insight-rim) no-repeat, var(--rule);
+    background-size: 35% 100%, 100% 100%;
+    animation: insightSweep 1.35s ease-in-out infinite alternate;
+  }
+  .review { animation: insightReveal .2s ease-out both; }
+}
+@keyframes insightSweep { from { background-position: left center, center; } to { background-position: right center, center; } }
+@keyframes insightReveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.review h2, .review h3, .review h4, .review p { margin: 0; }
+.review h3, .review h4 { font-size: .9rem; }
+.review ul { padding-inline-start: 1.1rem; margin: .2rem 0; }
+.reviewColumns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .5rem 1rem; }
+.category { display: inline-block; border: 1px solid var(--rule); border-radius: 999px; padding: 0 .42rem; font-size: .78rem; }
+.referenceImage { display: block; max-width: 100%; max-height: 32rem; object-fit: contain; margin-block: .4rem; }
 @media (max-width: 520px) {
   .group > span { width: 100%; }
   .imageControls { grid-template-columns: minmax(0, 1fr); justify-items: start; }

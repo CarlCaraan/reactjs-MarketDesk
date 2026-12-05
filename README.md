@@ -100,9 +100,15 @@ The **Alerts** panel is a placeholder below the desktop sidebar (below the main 
 
 The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.
 
-## Version 0.1.0 — Change Notes
+## Version 1.0.0 — Change Notes
 
-- Temporarily paused AI Research generation in the UI. Ticker selection and chart input remain available.
+- Your Watchlist in Watchlist & News supports up to five unique tickers.
+
+- Chart review shows close or partial resemblance, styled insight cards, and an animated loading state without model branding or changes to the theme background.
+
+- Chart review requires a ticker and screenshot. The chart range slider defaults to `1W` and offers `1D`, `1W`, `1M`, `3M`, `1TD`, `1YR`, and `5YR`. The selected range is always sent with the request and shown on the result.
+
+- **Generate** now requires one ticker and a chart. It shows the closest visual library match (when identifiable), important ticker news, and a sourced Pros / Cons summary. The earlier readiness API remains available as a legacy fallback.
 
 - AI Research includes an expandable **Experimental short-range setup** with swing levels, ATR-adjusted levels, and relative strength against a named benchmark. This panel does not change the main signal or evidence scores.
 
@@ -116,7 +122,7 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 - Added **Technical Analysis**, a personal Bullish/Bearish chart-pattern library below Watchlist & News (on mobile, under More). Upload a chart image and optionally record the setup, confirmation, invalidation, and source. Patterns are saved through the local API, not in browser storage.
 
-**Development baseline**, not a published release. The navbar reads the app version from `package.json`.
+**First release version.** The navbar and browser tab read the app version from `package.json`. This version number does not indicate that a GitHub release has been published.
 
 | Area | Change notes | Verification |
 | --- | --- | --- |

@@ -37,7 +37,7 @@ const secondary = ['goals', 'emailer', 'settings'] as const
 const desktopDestinations = ['overview', 'portfolio', 'news', 'technical', 'research', ...secondary] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
 const emptyStates = {
-  research: ['Local AI research', 'Generate a Qwen review from recent news, the chart and pattern references, and the scheduled US market phase.'],
+  research: ['Local AI research', 'Compare a chart with the pattern library and review important ticker news, pros, and cons.'],
   goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
 } as const
 

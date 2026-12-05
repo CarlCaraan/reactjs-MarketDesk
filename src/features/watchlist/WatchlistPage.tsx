@@ -5,7 +5,7 @@ import edge from '../workspace/EdgeActions.module.css'
 import shared from '../workspace/Workspace.module.css'
 import styles from './WatchlistPage.module.css'
 
-const limit = 3
+const limit = 5
 type Props = { symbols: string[] | null; error: string; retry: () => void; save: (symbols: string[]) => Promise<void> }
 
 function isBackdrop(event: MouseEvent<HTMLDialogElement>) {

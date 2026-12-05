@@ -23,7 +23,7 @@ export type ResearchResult = {
 
 export class ResearchSessionExpired extends Error {}
 
-async function prepareChart(file: File) {
+export async function prepareChart(file: File) {
   const bitmap = await createImageBitmap(file)
   try {
     // Keep the chart readable without sending full-size screenshots to the model.
