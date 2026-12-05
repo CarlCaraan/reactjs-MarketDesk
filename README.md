@@ -100,11 +100,16 @@ The **Alerts** panel is a placeholder below the desktop sidebar (below the main 
 
 The workspace header shows the scheduled U.S. stock session (Pre-market, Regular Market, Post-market, Overnight, or Closed). It uses the browser clock in `America/New_York`, including daylight saving time, and the [NYSE holiday and early-close calendar](https://www.nyse.com/markets/hours-calendars) for 2026–2028. Sessions follow [Alpaca’s published 24/5 schedule](https://docs.alpaca.markets/us/docs/245-trading); [Gotrade’s 24/5 help page](https://help.heygotrade.com/en/articles/13106046-24-5-trading) notes that availability varies by stock. On early-close afternoons without confirmed broker hours or outside calendar coverage, the badge can show **Hours unconfirmed**. This is a schedule indicator, not a live Gotrade connection or a trade eligibility check. Run `npm test` to check phase boundaries, holidays, and daylight saving time.
 
+## Version 1.0.1 — Change Notes
+
+- **Market status:** The **Closed** indicator is gray instead of pink in Paper and Graphite. Other phase colors and the schedule are unchanged.
+- **Portfolio → Market Emailer:** When an import saves new trades, a reminder offers **Go to Market Emailer** to review refreshed holdings and regenerate your Apps Script code, or **Not now** to stay in Portfolio. The app does not update Apps Script automatically.
+- **Landing and profile:** First-time setup asks for a display name and a six-digit PIN with confirmation. Both PIN fields use the same masked six-slot design as sign-in. Existing owners keep their PIN and see their saved name in the greeting. Edit **Name or nickname** under **Settings → Workspace profile**; existing databases need backend migration `011_owner_profile.sql` for edits.
+- **AI Research:** A screenshot must show the same ticker as the form selection. Mismatched or unreadable tickers stop the review and explain what to fix.
+
+The navbar and browser tab read the app version from `package.json`. This is an app version update, not a GitHub release announcement.
+
 ## Version 1.0.0 — Change Notes
-
-- After importing new trades, choose **Go to Market Emailer** to review refreshed holdings and regenerate your Apps Script code, or **Not now** to stay in Portfolio.
-
-- The landing page shows first-time owner setup if the database has no owner; otherwise it greets the saved display name and asks for the existing PIN. Change the display name in **Settings → Workspace profile** after signing in.
 
 - Your Watchlist in Watchlist & News supports up to five unique tickers.
 

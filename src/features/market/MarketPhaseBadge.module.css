@@ -19,4 +19,5 @@
 .badge[data-phase='pre-market'] .dot { color: #2f85ff; }
 .badge[data-phase='regular'] .dot { color: #00c990; }
 .badge[data-phase='post-market'] .dot { color: #a565ff; }
-.badge:is([data-phase='overnight'], [data-phase='closed'], [data-phase='unconfirmed']) .dot { color: #d633a6; }
+.badge:is([data-phase='overnight'], [data-phase='unconfirmed']) .dot { color: #d633a6; }
+.badge[data-phase='closed'] .dot { color: #949494; }
