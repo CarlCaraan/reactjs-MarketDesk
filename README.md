@@ -6,4 +6,9 @@
 
 The web interface for MarketDesk, a personal investing and stock research workspace.
 
-Built with React, TypeScript, Vite, and Tailwind CSS.
+![React](docs/badges/react.svg)
+![TypeScript](docs/badges/typescript.svg)
+![Vite](docs/badges/vite.svg)
+![Tailwind CSS](docs/badges/tailwindcss.svg)
+
+Tech logos from [Simple Icons](https://simpleicons.org/).
