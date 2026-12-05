@@ -5,6 +5,7 @@ import { ChartReviewResult } from './ChartReviewResult'
 import { ResearchSessionExpired } from './generateResearch'
 import { CHART_RANGES, reviewChart, type ChartRange, type ChartReview } from './reviewChart'
 import styles from './ResearchTickerPicker.module.css'
+import { ResearchSparkles } from './ResearchSparkles'
 
 export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: { holdings: string[]; watchlist: string[]; onSessionExpired: () => void }) {
   const [query, setQuery] = useState('')
@@ -95,16 +96,14 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
     </div>
     <div className={styles.generate}>
       <button className={`${workspace.action} ${styles.generateButton}`} type="button" disabled={!active || !chart || busy} onClick={() => void generate()}>
-        <span className={styles.generateSpark} aria-hidden="true">✦</span>Generate
+        <ResearchSparkles />Generate
       </button>
       {!busy && <p className={styles.status} role="status">{!active || !chart
         ? 'Select one ticker and attach a screenshot with its ticker visible.' : 'The screenshot ticker must match your selection.'}</p>}
     </div>
     {busy && <div className={`${styles.insightFrame} ${styles.loading}`} role="status">
       <div className={styles.insightHeading}>
-        <span className={styles.sparkPair} aria-hidden="true">
-          <span className={styles.spark}>✦</span><span className={`${styles.spark} ${styles.sparkSmall}`}>✦</span>
-        </span>
+        <ResearchSparkles />
         <strong>Preparing your review…</strong>
       </div>
       <p className={styles.status}>Comparing the chart and reviewing ticker news.</p>

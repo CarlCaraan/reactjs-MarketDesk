@@ -1,5 +1,6 @@
 import type { ChartReview, ChartSource, EvidencePoint } from './reviewChart'
 import styles from './ResearchTickerPicker.module.css'
+import { ResearchSparkles } from './ResearchSparkles'
 
 const newsDate = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' })
 
@@ -24,7 +25,7 @@ export function ChartReviewResult({ result }: { result: ChartReview }) {
   const { pattern, news } = result
   return <section className={`${styles.result} ${styles.review} ${styles.insightFrame}`} aria-label="Research result" aria-live="polite">
     <header>
-      <div className={styles.insightHeading}><span className={styles.spark} aria-hidden="true">✦</span><h2>Chart &amp; News Review</h2></div>
+      <div className={styles.insightHeading}><ResearchSparkles /><h2>Chart &amp; News Review</h2></div>
       <p className={styles.status}>{result.ticker} · {result.group} · Chart range: {result.chart_range}</p>
     </header>
     <div className={styles.reviewCard}>

@@ -24,9 +24,9 @@
 .imagePreview img { width: min(14rem, 100%); max-height: 8rem; object-fit: contain; object-position: left center; }
 .generate { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .7rem; }
 .generateButton { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
-.generateSpark { font-size: 1rem; line-height: 1; }
+.generateButton .sparkPair { font-size: .85rem; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .generateButton:enabled:hover .generateSpark { animation: generateTwinkle 320ms ease-out; }
+  .generateButton:enabled:hover .sparkPair { animation: generateTwinkle 320ms ease-out; }
 }
 @keyframes generateTwinkle {
   45% { transform: translateY(-1px) scale(1.2) rotate(12deg); }
@@ -59,10 +59,10 @@
   pointer-events: none;
 }
 .insightHeading { display: flex; align-items: center; gap: .5rem; }
-.spark { background: var(--insight-rim); background-clip: text; color: transparent; font-size: 1.4rem; line-height: 1; }
-.sparkPair { position: relative; display: inline-flex; flex: none; align-items: end; width: 1.65rem; height: 1.4rem; }
-.sparkPair .spark { font-size: 1.2rem; }
-.sparkPair .sparkSmall { position: absolute; inset-block-start: 0; inset-inline-end: 0; font-size: .75rem; }
+.sparkPair { position: relative; display: inline-flex; flex: none; align-items: end; width: 1.65em; height: 1.4em; font-size: 1rem; }
+.spark { font-size: 1.2em; line-height: 1; }
+.insightFrame .spark { background: var(--insight-rim); background-clip: text; color: transparent; }
+.sparkSmall { position: absolute; inset-block-start: 0; inset-inline-end: 0; font-size: .75em; }
 .review { display: grid; gap: .65rem; }
 .reviewCard { display: grid; gap: .3rem; padding: .55rem .7rem; border: 1px solid var(--rule); border-radius: .65rem; }
 .summaryCard { padding-inline-start: .55rem; border-inline-start: 2px solid var(--rule); min-width: 0; }
