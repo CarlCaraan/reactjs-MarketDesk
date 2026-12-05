@@ -102,7 +102,7 @@ The workspace header shows the scheduled U.S. stock session (Pre-market, Regular
 
 ## Version 1.0.2 — Change Notes
 
-- Click the **US Market** badge for a themed schedule dialog with the current phase, countdown to the next scheduled session, and a color-coded New York session timeline.
+- Click the **US Market** badge to open a pop-up below it with the current phase, countdown to the next scheduled session, and a color-coded New York session timeline. Click outside or press Escape to dismiss it.
 
 ## Version 1.0.1 — Change Notes
 

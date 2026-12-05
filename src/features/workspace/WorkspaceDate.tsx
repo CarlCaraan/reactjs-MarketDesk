@@ -23,6 +23,6 @@ export function WorkspaceDate() {
   }, [])
 
   return <time className={styles.workspaceDate} dateTime={today.iso} title="Philippine date" aria-label={`${today.weekday}, ${today.date}, Philippine time`}>
-    <strong>{today.weekday}</strong><span>{today.date} PHT</span>
+    {today.date} PHT
   </time>
 }
