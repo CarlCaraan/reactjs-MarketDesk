@@ -8,7 +8,7 @@ import { SetupCard } from './SetupCard'
 import { Workspace } from '../workspace/Workspace'
 import styles from './LandingPage.module.css'
 
-const contents = ['Stock news', 'Trade history', 'AI stock research', 'Learning goals']
+const contents = ['Stock news', 'Trade history', 'AI stock research', 'Expense tracking']
 const sessionCheckMs = 3000
 
 export function LandingPage() {

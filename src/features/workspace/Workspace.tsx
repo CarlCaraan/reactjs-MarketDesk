@@ -15,6 +15,7 @@ import { ChangePin } from '../settings/ChangePin'
 import { DisplayName } from '../settings/DisplayName'
 import { Overview } from '../overview/Overview'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
+import { ExpenseTracker } from '../expenses/ExpenseTracker'
 import type { Snapshot } from '../portfolio/PortfolioData'
 import { WorkspaceFooter } from './WorkspaceFooter'
 import { WorkspaceDate } from './WorkspaceDate'
@@ -23,10 +24,11 @@ import styles from './Workspace.module.css'
 const pages = {
   overview: { title: 'Overview', subtitle: 'Portfolio snapshot and what to review next.' },
   portfolio: { title: 'Portfolio', subtitle: 'Track completed buys and sells, holdings, and P&L.' },
+  expenses: { title: 'Expense Tracker', subtitle: 'Track what you spend, one day at a time.' },
   news: { title: 'Watchlist & News', subtitle: 'Follow the companies you own or are watching.' },
   technical: { title: 'Technical Analysis', subtitle: 'Build your own library of bullish and bearish chart patterns.' },
   research: { title: 'AI Research', subtitle: 'Review evidence and risks. No orders are placed.' },
-  goals: { title: 'Learning Goals', subtitle: 'Set learning goals and track your progress.' },
+
   emailer: { title: 'Market Emailer', subtitle: 'Build a portfolio-based digest and schedule it in Google Apps Script.' },
   settings: { title: 'Settings', subtitle: 'Manage your workspace session and appearance.' },
   more: { title: 'More', subtitle: 'Open another workspace section.' },
@@ -34,13 +36,10 @@ const pages = {
 
 type View = keyof typeof pages
 const primary = ['overview', 'portfolio', 'news', 'research'] as const
-const secondary = ['goals', 'emailer', 'settings'] as const
+const secondary = ['expenses', 'emailer', 'settings'] as const
 const desktopDestinations = ['overview', 'portfolio', 'news', 'technical', 'research', ...secondary] as const
 const mobileLabels = ['Home', 'Portfolio', 'News', 'Research']
-const emptyStates = {
-  research: ['Local AI research', 'Compare a chart with the pattern library and review important ticker news, pros, and cons.'],
-  goals: ['No learning goals yet', 'This is where milestones and AI-assisted study suggestions will appear.'],
-} as const
+
 
 type Props = { name: string; signingOut: boolean; signOutError: string; onSignOut: () => void; onSessionExpired: () => void; onPinChanged: () => void; onNameChanged: (profile: { display_name: string }) => void }
 
@@ -108,6 +107,8 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
   const select = (next: View) => {
     setView(next)
     heading.current?.focus({ preventScroll: true })
+    // Bottom navigation stays visible after scrolling; start the next view at its heading.
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
   return (
@@ -127,7 +128,7 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
             <p className="eyebrow">Workspace</p>
             <nav aria-label="Desktop menu">
               {desktopDestinations.map((key) => (
-                <button key={key} type="button" data-group-start={key === 'goals' || undefined} aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
+                <button key={key} type="button" data-group-start={key === secondary[0] || undefined} aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><i aria-hidden="true" />{pages[key].title}</button>
               ))}
             </nav>
           </aside>
@@ -154,18 +155,18 @@ export function Workspace({ name, signingOut, signOutError, onSignOut, onSession
                 {signOutError && <p role="status">{signOutError}</p>}
               </section>
             </div>
-          ) : view === 'technical' ? <TechnicalAnalysis onSessionExpired={onSessionExpired} /> : view === 'news' ? <>
+          ) : view === 'expenses' ? <ExpenseTracker onSessionExpired={onSessionExpired} /> : view === 'technical' ? <TechnicalAnalysis onSessionExpired={onSessionExpired} /> : view === 'news' ? <>
             <WatchlistPage {...watchlist} />
             <NewsFeed holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />
           </> : view === 'emailer' ? <MarketEmailer holdings={portfolio?.holdings ?? null}
             portfolioError={Boolean(portfolioError)} watchlist={watchlist.symbols} watchlistError={watchlist.error} retryWatchlist={watchlist.retry} /> : view === 'portfolio' ? (<>
             <PortfolioPage portfolio={portfolioError ? null : portfolio} portfolioStatus={portfolioStatus}
               hideValue={hideValue} onSessionExpired={onSessionExpired} onImported={refresh}
-              onOpenEmailer={() => { select('emailer'); window.scrollTo({ top: 0, behavior: 'instant' }) }} />
+              onOpenEmailer={() => select('emailer')} />
           </>) : (
             <>
-              <section className={styles.panel}><h2>{emptyStates[view][0]}</h2><p>{emptyStates[view][1]}</p></section>
-              {view === 'research' && <ResearchTickerPicker holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />}
+              <section className={styles.panel}><h2>Local AI research</h2><p>Compare a chart with the pattern library and review important ticker news, pros, and cons.</p></section>
+              <ResearchTickerPicker holdings={holdingTickers} watchlist={watchlist.symbols ?? []} onSessionExpired={onSessionExpired} />
             </>
           )}
         </main>
