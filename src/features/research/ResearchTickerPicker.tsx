@@ -94,7 +94,9 @@ export function ResearchTickerPicker({ holdings, watchlist, onSessionExpired }: 
       </div>
     </div>
     <div className={styles.generate}>
-      <button className={workspace.action} type="button" disabled={!active || !chart || busy} onClick={() => void generate()}>Generate</button>
+      <button className={`${workspace.action} ${styles.generateButton}`} type="button" disabled={!active || !chart || busy} onClick={() => void generate()}>
+        <span className={styles.generateSpark} aria-hidden="true">✦</span>Generate
+      </button>
       {!busy && <p className={styles.status} role="status">{!active || !chart
         ? 'Select one ticker and attach a screenshot with its ticker visible.' : 'The screenshot ticker must match your selection.'}</p>}
     </div>
